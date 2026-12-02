@@ -50,6 +50,13 @@ class NativeBridge(
             }
             return
         }
+        if (method == "ytTitle") { // Titel für YouTube-Karten (Netzwerk, getrennt von den Speicherzugriffen)
+            scope.launch {
+                val title = runCatching { YoutubeTitle.fetch(JSONObject(argsJson).getString("url")) }.getOrNull()
+                resolve(id, true, JSONObject.quote(title ?: ""))
+            }
+            return
+        }
         if (method == "unlock") { // Fingerabdruck: Ergebnis kommt asynchron vom Hauptthread
             host.unlock { result -> resolve(id, true, JSONObject.quote(result)) }
             return
