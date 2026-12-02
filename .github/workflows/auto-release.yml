@@ -1,0 +1,58 @@
+# Nach jedem Merge in main, der App oder Web-Seite ändert: nächsten Versions-Tag setzen und die Release-APK bauen lassen.
+# Versionsregel: Titel des PR beginnt mit "M<Zahl>:" (Meilenstein) -> Minor +1, sonst Patch +1.
+# versionName/versionCode kommen weiterhin ausschließlich aus dem Tag (siehe CLAUDE.md).
+name: Auto-Release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - 'web/**'
+      - 'gradle/**'
+      - '*.gradle.kts'
+      - 'gradle.properties'
+      - '.github/workflows/auto-release.yml'
+
+permissions:
+  contents: write
+  actions: write
+  pull-requests: read
+
+concurrency:
+  group: auto-release
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Nächste Version bestimmen
+        id: next
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          latest=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -1)
+          title=$(gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/pulls" --jq '.[0].title // ""')
+          [ -n "$title" ] || title=$(git log -1 --format=%s)
+          echo "Letzter Tag: ${latest:-keiner}; Titel: $title"
+          if [ -z "$latest" ]; then
+            next=v0.1.0
+          else
+            IFS=. read -r maj min pat <<< "${latest#v}"
+            if [[ "$title" =~ ^M[0-9]+: ]]; then next="v$maj.$((min+1)).0"; else next="v$maj.$min.$((pat+1))"; fi
+          fi
+          echo "Neuer Tag: $next"
+          echo "tag=$next" >> "$GITHUB_OUTPUT"
+
+      - name: Tag setzen und Release-Build starten
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git tag "${{ steps.next.outputs.tag }}" "${{ github.sha }}"
+          git push origin "refs/tags/${{ steps.next.outputs.tag }}"
+          gh workflow run release.yml --ref "${{ steps.next.outputs.tag }}" --repo "${{ github.repository }}"

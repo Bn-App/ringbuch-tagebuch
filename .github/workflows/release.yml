@@ -7,6 +7,8 @@ name: Release APK
 on:
   push:
     tags: ['v*.*.*']
+  # Wird von auto-release.yml mit dem neuen Tag als Ref gestartet (ein Push mit GITHUB_TOKEN löst keinen Tag-Workflow aus).
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -17,6 +19,10 @@ jobs:
     env:
       RELEASE_TAG: ${{ github.ref_name }}
     steps:
+      - name: Nur für Tags vX.Y.Z
+        run: |
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Ref '$RELEASE_TAG' ist kein Versions-Tag"; exit 1; }
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
