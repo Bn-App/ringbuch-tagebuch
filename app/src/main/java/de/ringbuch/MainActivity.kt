@@ -5,6 +5,9 @@ import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
+import android.view.View
+import android.view.WindowManager
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -23,6 +26,8 @@ import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import de.ringbuch.bridge.NativeBridge
+import de.ringbuch.lock.BiometricLock
+import de.ringbuch.lock.LockPolicy
 import de.ringbuch.store.LocalStore
 import de.ringbuch.update.AppUpdater
 import de.ringbuch.update.UpdateEvents
@@ -42,6 +47,14 @@ class MainActivity : AppCompatActivity() {
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var insetsJs: String? = null
 
+    // Sperre (docs/SPEC.md 4): Abdeckung, Zeit im Hintergrund, Sichtschutz
+    private lateinit var cover: View
+    private lateinit var biometric: BiometricLock
+    private val prefs by lazy { getSharedPreferences("ringbuch", MODE_PRIVATE) }
+    private var lockEnabled = false
+    private var stoppedAt = 0L // 0 = war nicht im Hintergrund
+    private var skipLockOnce = false // z. B. nach der Fotoauswahl
+
     private val pickMedia =
         registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
             fileCallback?.onReceiveValue(uri?.let { arrayOf(it) })
@@ -54,6 +67,9 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
 
         store = LocalStore(filesDir)
+        lockEnabled = prefs.getBoolean(PREF_LOCK, false)
+        applySecure()
+        biometric = BiometricLock(this)
         shimJs = assets.open("shim.js").bufferedReader(Charsets.UTF_8).use { it.readText() }
 
         val root = FrameLayout(this)
@@ -65,9 +81,24 @@ class MainActivity : AppCompatActivity() {
             settings.allowContentAccess = false
         }
         root.addView(webView, FrameLayout.LayoutParams(-1, -1))
+        cover = View(this).apply {
+            setBackgroundColor(getColor(R.color.ringbuch_bg))
+            visibility = View.GONE
+            isClickable = true
+        }
+        root.addView(cover, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
 
-        bridge = NativeBridge(webView, store, AppUpdater(applicationContext))
+        bridge = NativeBridge(webView, store, AppUpdater(applicationContext), object : NativeBridge.Host {
+            override fun unlock(onResult: (String) -> Unit) { runOnUiThread { biometric.prompt(onResult) } }
+            override fun setLock(enabled: Boolean) {
+                runOnUiThread {
+                    lockEnabled = enabled
+                    prefs.edit().putBoolean(PREF_LOCK, enabled).apply()
+                    applySecure()
+                }
+            }
+        })
         webView.addJavascriptInterface(bridge, "RingbuchNative")
 
         val assetLoader = WebViewAssetLoader.Builder()
@@ -111,6 +142,7 @@ class MainActivity : AppCompatActivity() {
                 callback: ValueCallback<Array<Uri>>,
                 params: FileChooserParams,
             ): Boolean {
+                skipLockOnce = true // Fotoauswahl verlässt die App kurz, nicht sperren
                 fileCallback?.onReceiveValue(null)
                 fileCallback = callback
                 pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
@@ -177,6 +209,31 @@ class MainActivity : AppCompatActivity() {
         webView.saveState(outState)
     }
 
+    /** Solange die PIN aktiv ist: kein Inhalt in „Letzte Apps“ und keine Screenshots. */
+    private fun applySecure() {
+        if (lockEnabled) window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val away = if (stoppedAt == 0L) null else SystemClock.elapsedRealtime() - stoppedAt
+        val skip = skipLockOnce
+        skipLockOnce = false
+        stoppedAt = 0L
+        if (!skip && LockPolicy.shouldLock(lockEnabled, away)) {
+            cover.visibility = View.VISIBLE
+            webView.evaluateJavascript("window.Ringbuch&&window.Ringbuch.lock&&window.Ringbuch.lock()") {
+                cover.postDelayed({ cover.visibility = View.GONE }, 150)
+            }
+        }
+    }
+
+    override fun onStop() {
+        stoppedAt = SystemClock.elapsedRealtime()
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
         webView.onResume()
@@ -195,6 +252,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private companion object {
+        const val PREF_LOCK = "lock_enabled"
         const val DOMAIN = "appassets.androidplatform.net"
         const val ORIGIN = "https://$DOMAIN"
         const val START_URL = "$ORIGIN/assets/web/ringbuch.html"

@@ -1204,6 +1204,8 @@ function askPin(title, sub, withBio) {
     pinEntry = ''; pinDots(); $('#pinT').textContent = title; $('#pinSub').textContent = sub || '';
     $('#fpBtn').hidden = !(withBio && settings.bio);
     pinFlow = res; $('#pinVeil').hidden = false;
+    // In der Android-App sofort den Fingerabdruck anbieten; Abbruch lässt die PIN-Eingabe offen.
+    if (withBio && !sub && settings.bio && window.RingbuchNative && window.__ringbuchCall) bioUnlock().then(ok => { if (ok && pinFlow === res) endPin('BIO'); });
   });
 }
 function endPin(v) { $('#pinVeil').hidden = true; const f = pinFlow; pinFlow = null; if (f) f(v); }
@@ -1244,6 +1246,12 @@ async function removePin() {
 async function bioSetup() {
   if (!settings.pin) { toast('Lege zuerst einen PIN fest.'); return; }
   try {
+    if (window.RingbuchNative && window.__ringbuchCall) { // Android-App: echter Fingerabdruck
+      const r = await window.__ringbuchCall('unlock');
+      if (r === 'ok') { settings.bio = {native: true}; saveSettings(); syncSec(); toast('Fingerabdruck eingerichtet'); }
+      else toast(r === 'unavailable' ? 'Auf diesem Handy ist noch kein Fingerabdruck eingerichtet. Richte ihn in den Android-Einstellungen ein.' : 'Abgebrochen.');
+      return;
+    }
     if (!window.PublicKeyCredential || !navigator.credentials) throw new Error('none');
     const cred = await navigator.credentials.create({publicKey: {
       rp: {name: 'Ringbuch Tagebuch'}, user: {id: crypto.getRandomValues(new Uint8Array(16)), name: 'tagebuch', displayName: 'Tagebuch'},
@@ -1256,6 +1264,13 @@ async function bioSetup() {
   }
 }
 async function bioUnlock() {
+  if (window.RingbuchNative && window.__ringbuchCall) {
+    try {
+      const r = await window.__ringbuchCall('unlock');
+      if (r === 'unavailable') toast('Fingerabdruck nicht verfügbar. Nimm den PIN.');
+      return r === 'ok';
+    } catch (e) { return false; }
+  }
   try {
     await navigator.credentials.get({publicKey: {challenge: crypto.getRandomValues(new Uint8Array(32)), allowCredentials: [{type: 'public-key', id: unb64(settings.bio.id)}], userVerification: 'required', timeout: 60000}});
     return true;
@@ -1267,6 +1282,8 @@ function syncSec() {
   $('#pinOff').hidden = !settings.pin;
   $('#bioState').textContent = settings.bio ? 'aktiv' : (settings.pin ? '' : 'braucht PIN');
   $('#bioSet').textContent = settings.bio ? 'Neu einrichten' : 'Einrichten';
+  // Android-App: Sichtschutz (FLAG_SECURE) und Sperre nach 60 s Hintergrund nur mit aktiver PIN
+  if (window.RingbuchNative && window.__ringbuchCall) window.__ringbuchCall('setLock', {enabled: !!settings.pin}).catch(() => {});
 }
 $('#pinSet').onclick = () => { $('#setVeil').hidden = true; setPin().then(() => { $('#setVeil').hidden = false; }); };
 $('#pinOff').onclick = () => { $('#setVeil').hidden = true; removePin().then(() => { $('#setVeil').hidden = false; }); };
@@ -1482,6 +1499,13 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => rela
 
 /* ---------- Android-App: Zurück-Taste und Update-Knopf (nur mit window.RingbuchNative) ---------- */
 window.Ringbuch = window.Ringbuch || {};
+window.Ringbuch.lock = () => { // von der App nach mehr als 60 s im Hintergrund: Buch zuklappen, PIN/Fingerabdruck verlangen
+  if (!settings.pin) return;
+  unlocked = false;
+  ['moodVeil', 'setVeil', 'reflVeil', 'histVeil', 'edVeil', 'cropVeil'].forEach(id => { $('#' + id).hidden = true; });
+  if (!$('#pinVeil').hidden) endPin(null);
+  if (!closed) closeBook();
+};
 window.Ringbuch.onBack = () => { // true = Seite hat die Zurück-Taste selbst behandelt
   if (!$('#pinVeil').hidden) { $('#pinCancel').click(); return true; }
   if (!$('#cropVeil').hidden) { $('#cropCancel').click(); return true; }
@@ -1522,6 +1546,6 @@ if (window.RingbuchNative && window.__ringbuchCall) {
     busy = false; btn.disabled = false;
   };
 }
-initCloud();
+initCloud().then(syncSec);
 }
 </script>
