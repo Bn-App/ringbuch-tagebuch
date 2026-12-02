@@ -136,6 +136,7 @@ canvas.ink{position:absolute;inset:0;width:100%;height:100%;z-index:1}
 .tx a.yt{display:inline-block;width:9em;vertical-align:top;white-space:normal;text-decoration:none;background:#fff;color:#1b1b1b;border-radius:.4em;overflow:hidden;box-shadow:0 calc(var(--u)*3) calc(var(--u)*8) rgba(0,0,0,.25);font-family:Nunito,system-ui,sans-serif;font-weight:700;line-height:1.2;margin:.1em 0}
 .tx a.yt img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#222}
 .tx a.yt span{padding:.3em .4em;font-size:.5em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.askdel{position:fixed;z-index:20;background:var(--paper);color:var(--ink);padding:8px 10px;border-radius:12px;display:flex;align-items:center;gap:8px;box-shadow:0 8px 24px rgba(0,0,0,.35);font-weight:700}
 .txmove{position:absolute;z-index:4;width:30px;height:30px;border-radius:50%;background:#2a6fdb;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.25);cursor:grab;touch-action:none}
 .tx:empty::before{content:"Schreib hier…";color:var(--soft);opacity:.6}
 .txdel{position:absolute;z-index:4;width:30px;height:30px;border-radius:50%;background:#d0453b;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.25)}
@@ -717,6 +718,7 @@ function textEl(k, t, live) {
       if (!t.text.trim()) { const d = days[k]; d.texts = d.texts.filter(x => x !== t); e.remove(); touch(k); }
     }, 150));
   }
+  if (live) e.addEventListener('click', ev => { if (tool !== 'eraser') return; ev.preventDefault(); ev.stopPropagation(); askDelText(e, k, t); });
   return e;
 }
 let delBtn = null, moveBtn = null;
@@ -743,7 +745,25 @@ function startMove(ev, e, k, t) {
   btn.onpointerup = up; btn.onpointercancel = up;
 }
 function placeDel(e) { if (!delBtn) return; delBtn.style.left = (e.offsetLeft + e.offsetWidth - 12) + 'px'; delBtn.style.top = (e.offsetTop - 18) + 'px'; if (moveBtn) { moveBtn.style.left = (e.offsetLeft - 16) + 'px'; moveBtn.style.top = (e.offsetTop - 18) + 'px'; } }
-function hideDel() { if (delBtn) { delBtn.remove(); delBtn = null; } if (moveBtn) { moveBtn.remove(); moveBtn = null; } }
+/* Radierer auf einem Textfeld: erst nachfragen, ob das ganze Textfeld weg soll */
+let askEl = null;
+function closeAsk() { if (askEl) { askEl.remove(); askEl = null; } }
+function askDelText(e, k, t) {
+  closeAsk();
+  if (!canDelete(k, t)) { noDelete(k, t); return; }
+  const r = e.getBoundingClientRect();
+  askEl = document.createElement('div'); askEl.className = 'askdel';
+  askEl.innerHTML = '<span>Textfeld löschen?</span><button class="btn sm" data-a="no">Behalten</button><button class="btn sm main" data-a="yes">Löschen</button>';
+  askEl.style.left = Math.max(8, Math.min(innerWidth - 290, r.left)) + 'px'; askEl.style.top = Math.max(8, Math.min(innerHeight - 70, r.bottom + 6)) + 'px';
+  askEl.onclick = ev => {
+    const b = ev.target.closest('button'); if (!b) return;
+    if (b.dataset.a === 'yes') { pushHist(k); const d = days[k]; d.texts = d.texts.filter(x => x !== t); e.remove(); touch(k); }
+    closeAsk();
+  };
+  document.body.appendChild(askEl);
+}
+document.addEventListener('pointerdown', ev => { if (askEl && !ev.target.closest('.askdel')) closeAsk(); }, true);
+function hideDel() { closeAsk(); if (delBtn) { delBtn.remove(); delBtn = null; } if (moveBtn) { moveBtn.remove(); moveBtn = null; } }
 
 function pushHist(k) { (hist[k] = hist[k] || []).push(JSON.stringify(encode(days[k]))); if (hist[k].length > 40) hist[k].shift(); }
 
