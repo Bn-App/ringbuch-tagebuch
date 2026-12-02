@@ -20,6 +20,8 @@
     });
   }
 
+  window.__ringbuchCall = call; // generischer nativer Aufruf für die Seite (z. B. Update-Knopf)
+
   const clean = p => String(p).split('/').filter(Boolean).join('/');
 
   function docRef(path) {

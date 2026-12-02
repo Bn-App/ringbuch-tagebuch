@@ -234,6 +234,8 @@ input[type=checkbox]{width:22px;height:22px;accent-color:#1d4450}
     <div class="field" id="bioRow"><label>Fingerabdruck</label><span class="row" style="gap:6px"><span class="small" id="bioState"></span><button class="btn sm" id="bioSet">Einrichten</button></span></div>
     <div class="field"><label for="driveOn">Google-Drive-Sicherung</label><input type="checkbox" id="driveOn"></div>
     <div class="row" style="justify-content:space-between;align-items:center;padding:8px 0"><span class="small" id="driveState"></span><button class="btn sm" id="driveNow">Jetzt sichern</button></div>
+    <div class="field" id="updRow" hidden><label>App-Version <span class="small" id="updVer"></span></label><button class="btn sm" id="updBtn">Nach Updates suchen</button></div>
+    <p class="note" id="updNote" style="white-space:pre-line" hidden></p>
     <p class="note" id="storeNote"></p>
     <div class="row" style="margin-top:14px"><button class="btn main" id="setClose">Fertig</button></div>
   </div>
@@ -1477,6 +1479,49 @@ ro.observe(desk);
 syncTools(); updateStoreNote();
 Promise.all(visibleKeys().map(loadDay)).then(() => { relayout(true); checkReminder(); });
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => relayout(true));
+
+/* ---------- Android-App: Zurück-Taste und Update-Knopf (nur mit window.RingbuchNative) ---------- */
+window.Ringbuch = window.Ringbuch || {};
+window.Ringbuch.onBack = () => { // true = Seite hat die Zurück-Taste selbst behandelt
+  if (!$('#pinVeil').hidden) { $('#pinCancel').click(); return true; }
+  if (!$('#cropVeil').hidden) { $('#cropCancel').click(); return true; }
+  if (!$('#edVeil').hidden) { $('#edDone').click(); return true; }
+  if (!$('#reflVeil').hidden) { $('#reflDone').click(); return true; }
+  if (!$('#histVeil').hidden) { $('#histClose').click(); return true; }
+  if (!$('#setVeil').hidden) { $('#setClose').click(); return true; }
+  if (!$('#moodVeil').hidden) { $('#moodVeil').hidden = true; return true; }
+  if (!$('#palette').hidden) { $('#palette').hidden = true; return true; }
+  return false;
+};
+if (window.RingbuchNative && window.__ringbuchCall) {
+  const call = window.__ringbuchCall;
+  let upd = null, busy = false;
+  const btn = $('#updBtn'), note = t => { $('#updNote').textContent = t || ''; $('#updNote').hidden = !t; };
+  $('#updRow').hidden = false;
+  call('getAppInfo').then(i => { $('#updVer').textContent = 'Version ' + i.versionName; }).catch(() => {});
+  const fail = m => { busy = false; btn.disabled = false; btn.textContent = upd ? 'Erneut versuchen' : 'Nach Updates suchen'; note('Update fehlgeschlagen: ' + m); };
+  window.Ringbuch.onUpdateProgress = p => { btn.textContent = 'Lade … ' + p + ' %'; };
+  window.Ringbuch.onUpdateError = fail;
+  btn.onclick = async () => {
+    if (busy) return; busy = true; btn.disabled = true;
+    try {
+      if (!upd) {
+        btn.textContent = 'Suche …'; note('');
+        const r = await call('checkForUpdate');
+        if (r.status === 'available') { upd = r; btn.textContent = 'Jetzt aktualisieren'; note('Version ' + r.version + ' verfügbar (installiert: ' + r.installed + ').' + (r.notes ? '\n' + r.notes : '')); }
+        else { btn.textContent = 'Nach Updates suchen'; note(r.status === 'uptodate' ? 'Du hast die neueste Version.' : 'Suche fehlgeschlagen: ' + r.message); }
+      } else {
+        btn.textContent = 'Lade …'; note('');
+        const r = await call('installUpdate');
+        btn.textContent = 'Jetzt aktualisieren';
+        if (r.status === 'needs_permission') note('Erlaube Ringbuch in den Android-Einstellungen „Apps aus dieser Quelle installieren“, komm zurück und tippe noch einmal.');
+        else if (r.status === 'error') { fail(r.message); return; }
+        else note('Android fragt jetzt nach der Bestätigung …');
+      }
+    } catch (e) { fail((e && e.message) || 'Unbekannter Fehler'); return; }
+    busy = false; btn.disabled = false;
+  };
+}
 initCloud();
 }
 </script>

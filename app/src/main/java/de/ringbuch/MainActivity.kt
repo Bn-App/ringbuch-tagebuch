@@ -24,6 +24,12 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import de.ringbuch.bridge.NativeBridge
 import de.ringbuch.store.LocalStore
+import de.ringbuch.update.AppUpdater
+import de.ringbuch.update.UpdateEvents
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.launch
 import java.io.File
 import kotlin.math.roundToInt
 
@@ -61,7 +67,7 @@ class MainActivity : AppCompatActivity() {
         root.addView(webView, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
 
-        bridge = NativeBridge(webView, store)
+        bridge = NativeBridge(webView, store, AppUpdater(applicationContext))
         webView.addJavascriptInterface(bridge, "RingbuchNative")
 
         val assetLoader = WebViewAssetLoader.Builder()
@@ -113,6 +119,16 @@ class MainActivity : AppCompatActivity() {
         }
 
         applyInsets(root)
+
+        // Installer-Fehler (kommen aus dem Receiver) an die Seite weitergeben.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                UpdateEvents.errors.collect { msg ->
+                    bridge.pushUpdateError(msg)
+                    UpdateEvents.consumed()
+                }
+            }
+        }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
