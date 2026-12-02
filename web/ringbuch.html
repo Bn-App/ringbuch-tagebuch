@@ -499,6 +499,11 @@ function visibleKeys() {
 }
 
 /* ---------- Layout ---------- */
+function spreadAspect(W, H, m) {
+  const g = Math.max(26, Math.min(56, W * 0.045));
+  const w = Math.floor(Math.min((W - g - 2 * m) / 2, (H - 2 * m) / 1.2));
+  return Math.floor(Math.min(H - 2 * m, w * 2.1)) / w;
+}
 function layout() {
   const W = desk.clientWidth, H = desk.clientHeight;
   wide = W >= 600 && W > H * 0.82;
@@ -517,7 +522,8 @@ function layout() {
     gutter = Math.max(14, W * 0.04);
     pageW = Math.min(W - 2 * m - gutter, (H - 2 * m) / 1.2);
   }
-  pageW = Math.floor(pageW); pageH = Math.floor(zoom ? pageW * 1.45 : Math.min(H - 2 * m, pageW * 2.1)); u = pageW / 1000;
+  // Einzelseite (Zoom) bekommt dasselbe Seitenverhältnis wie die Doppelseite: gleiche Höhe in Einheiten, Sticker bleiben an ihrer Stelle.
+  pageW = Math.floor(pageW); pageH = Math.floor(zoom ? pageW * spreadAspect(W, H, m) : Math.min(H - 2 * m, pageW * 2.1)); u = pageW / 1000;
   const bw = spread ? pageW * 2 + gutter : pageW + gutter;
   book.style.width = bw + 'px'; book.style.height = pageH + 'px';
   // Falz exakt in der Bildschirmmitte
