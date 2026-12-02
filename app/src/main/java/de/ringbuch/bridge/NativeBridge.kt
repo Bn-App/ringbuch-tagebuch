@@ -24,7 +24,14 @@ class NativeBridge(
     private val webView: WebView,
     private val store: LocalStore,
     private val updater: AppUpdater,
+    private val host: Host,
 ) {
+    /** Funktionen, die nur die Activity kann (Fingerabdruck, Fenster-Flags). */
+    interface Host {
+        fun unlock(onResult: (String) -> Unit)
+        fun setLock(enabled: Boolean)
+    }
+
     // Ein einzelner Thread hält die Schreibreihenfolge ein.
     private val io = Executors.newSingleThreadExecutor()
     // Netzwerk (Update) läuft getrennt, damit es Speicherzugriffe nicht blockiert.
@@ -41,6 +48,10 @@ class NativeBridge(
                     resolve(id, false, JSONObject.quote(e.message ?: e.javaClass.simpleName))
                 }
             }
+            return
+        }
+        if (method == "unlock") { // Fingerabdruck: Ergebnis kommt asynchron vom Hauptthread
+            host.unlock { result -> resolve(id, true, JSONObject.quote(result)) }
             return
         }
         io.execute {
@@ -72,6 +83,7 @@ class NativeBridge(
             val bytes = Base64.decode(a.getString("base64"), Base64.DEFAULT)
             JSONObject().put("id", store.putAsset(bytes, a.optString("ext", "png"))).toString()
         }
+        "setLock" -> { host.setLock(a.optBoolean("enabled", false)); "true" }
         "assets.delete" -> { store.deleteAsset(a.getString("id")); "true" }
         else -> throw IllegalArgumentException("Unbekannte Methode: $method")
     }
