@@ -753,7 +753,7 @@ function textEl(k, t, live) {
   if (live) e.addEventListener('click', ev => { if (tool !== 'eraser') return; ev.preventDefault(); ev.stopPropagation(); askDelText(e, k, t); });
   return e;
 }
-let delBtn = null, moveBtn = null, rotBtn = null, delFor = null;
+let delBtn = null, moveBtn = null, rotBtn = null, sizeBtn = null, delFor = null;
 function showDel(e, k, t) {
   hideDel(); delFor = e;
   delBtn = document.createElement('button'); delBtn.className = 'txdel'; delBtn.textContent = '×'; delBtn.setAttribute('aria-label', 'Text löschen');
@@ -766,7 +766,26 @@ function showDel(e, k, t) {
     rotBtn.onpointerdown = ev => startRotate(ev, e, k, t);
     e.closest('.page').appendChild(rotBtn);
   }
+  if (t.em) { // Smiley: Größe ändern
+    sizeBtn = document.createElement('button'); sizeBtn.className = 'txmove'; sizeBtn.textContent = '⤡'; sizeBtn.setAttribute('aria-label', 'Größe ändern');
+    sizeBtn.onpointerdown = ev => startResize(ev, e, k, t);
+    e.closest('.page').appendChild(sizeBtn);
+  }
   placeDel(e);
+}
+function startResize(ev, e, k, t) {
+  ev.preventDefault(); ev.stopPropagation();
+  if (!canDelete(k, t)) { noDelete(k, t); return; }
+  const btn = ev.currentTarget; pushHist(k);
+  try { btn.setPointerCapture(ev.pointerId); } catch (x) {}
+  const r = e.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  const d0 = Math.hypot(ev.clientX - cx, ev.clientY - cy) || 1, s0 = t.s;
+  btn.onpointermove = m => {
+    t.s = Math.round(Math.min(Math.max(s0 * Math.hypot(m.clientX - cx, m.clientY - cy) / d0, 30), 400));
+    e.style.fontSize = t.s * u + 'px'; placeDel(e);
+  };
+  const up = () => { btn.onpointermove = btn.onpointerup = btn.onpointercancel = null; touch(k); };
+  btn.onpointerup = up; btn.onpointercancel = up;
 }
 function startRotate(ev, e, k, t) {
   ev.preventDefault(); ev.stopPropagation();
@@ -798,7 +817,7 @@ function startMove(ev, e, k, t) {
   const up = () => { btn.onpointermove = btn.onpointerup = btn.onpointercancel = null; touch(k); };
   btn.onpointerup = up; btn.onpointercancel = up;
 }
-function placeDel(e) { if (!delBtn) return; delBtn.style.left = (e.offsetLeft + e.offsetWidth - 12) + 'px'; delBtn.style.top = (e.offsetTop - 18) + 'px'; if (moveBtn) { moveBtn.style.left = (e.offsetLeft - 16) + 'px'; moveBtn.style.top = (e.offsetTop - 18) + 'px'; } if (rotBtn) { rotBtn.style.left = (e.offsetLeft + e.offsetWidth - 12) + 'px'; rotBtn.style.top = (e.offsetTop + e.offsetHeight - 12) + 'px'; } }
+function placeDel(e) { if (!delBtn) return; delBtn.style.left = (e.offsetLeft + e.offsetWidth - 12) + 'px'; delBtn.style.top = (e.offsetTop - 18) + 'px'; if (moveBtn) { moveBtn.style.left = (e.offsetLeft - 16) + 'px'; moveBtn.style.top = (e.offsetTop - 18) + 'px'; } if (sizeBtn) { sizeBtn.style.left = (e.offsetLeft + e.offsetWidth - 12) + 'px'; sizeBtn.style.top = (e.offsetTop + e.offsetHeight - 12) + 'px'; } if (rotBtn) { rotBtn.style.left = (e.offsetLeft + e.offsetWidth - 12) + 'px'; rotBtn.style.top = (e.offsetTop + e.offsetHeight - 12) + 'px'; } }
 /* Radierer auf einem Textfeld: erst nachfragen, ob das ganze Textfeld weg soll */
 let askEl = null;
 function closeAsk() { if (askEl) { askEl.remove(); askEl = null; } }
@@ -817,7 +836,7 @@ function askDelText(e, k, t) {
   document.body.appendChild(askEl);
 }
 document.addEventListener('pointerdown', ev => { if (askEl && !ev.target.closest('.askdel')) closeAsk(); if (delBtn && tool !== 'text' && !ev.target.closest('.tx,.txdel,.txmove')) hideDel(); }, true);
-function hideDel() { delFor = null; if (rotBtn) { rotBtn.remove(); rotBtn = null; } closeAsk(); if (delBtn) { delBtn.remove(); delBtn = null; } if (moveBtn) { moveBtn.remove(); moveBtn = null; } }
+function hideDel() { delFor = null; if (rotBtn) { rotBtn.remove(); rotBtn = null; } if (sizeBtn) { sizeBtn.remove(); sizeBtn = null; } closeAsk(); if (delBtn) { delBtn.remove(); delBtn = null; } if (moveBtn) { moveBtn.remove(); moveBtn = null; } }
 
 function pushHist(k) { (hist[k] = hist[k] || []).push(JSON.stringify(encode(days[k]))); if (hist[k].length > 40) hist[k].shift(); }
 
