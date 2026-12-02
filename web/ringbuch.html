@@ -319,6 +319,17 @@ const MOODS = [
 ];
 const lockOf = k => k > todayKey() ? 'future' : k < addDays(todayKey(), -7) ? 'old' : '';
 const canEdit = k => !lockOf(k);
+/* Löschfrist: am Seitentag Geschriebenes nur bis zum nächsten Tag löschen; nachträglich Geschriebenes
+   (wd = Schreibtag, später als der Seitentag) noch 7 Tage ab dem Schreiben. Ohne wd = am Seitentag geschrieben. */
+const todayIdx = () => dayIdx(todayKey());
+const writtenOn = k => { const t = todayIdx(); return t > dayIdx(k) ? {wd: t} : {}; };
+const isRetro = (k, item) => !!(item && item.wd && item.wd > dayIdx(k));
+function canDelete(k, item) { return isRetro(k, item) ? todayIdx() - item.wd <= 7 : todayIdx() - dayIdx(k) <= 1; }
+let delToastAt = 0;
+function noDelete(k, item) {
+  if (Date.now() - delToastAt < 1500) return; delToastAt = Date.now();
+  toast(isRetro(k, item) ? 'Nachträglich Geschriebenes kannst du nur 7 Tage lang löschen.' : 'Notizen vergangener Tage kannst du nur bis zum nächsten Tag löschen.');
+}
 function lockToast(k) { toast(lockOf(k) === 'future' ? 'Diese Seite ist noch nicht dran.' : 'Seiten kannst du nur 7 Tage nachträglich bearbeiten.'); }
 const REFL = [
   {k: 'f', a: 'Heute habe ich mich', b: 'gefühlt.', q: 'Wie hast du dich heute gefühlt?',
@@ -369,11 +380,11 @@ const blank = () => ({mood: null, texts: [], strokes: [], refl: {}, stk: [], upd
 function decode(o) {
   if (!o) return null;
   return {stk: Array.isArray(o.stk) ? o.stk.map(x => ({...x})) : [], mood: o.mood || null, updated: o.updated || 0, refl: o.refl && typeof o.refl === 'object' ? {f: [].concat(o.refl.f || []), k: [].concat(o.refl.k || []), b: [].concat(o.refl.b || [])} : {}, texts: Array.isArray(o.texts) ? o.texts.map(t => ({...t})) : [],
-    strokes: Array.isArray(o.strokes) ? o.strokes.map(s => ({t: s.t, c: s.c, w: s.w, pts: String(s.p || '').split(',').filter(Boolean).map(Number)})) : []};
+    strokes: Array.isArray(o.strokes) ? o.strokes.map(s => ({t: s.t, c: s.c, w: s.w, pts: String(s.p || '').split(',').filter(Boolean).map(Number), ...(s.wd ? {wd: s.wd} : {})})) : []};
 }
 function encode(d) {
-  return {stk: d.stk || [], mood: d.mood, updated: d.updated, refl: d.refl || {}, texts: d.texts.map(t => ({id: t.id, x: t.x, y: t.y, s: t.s, c: t.c, text: t.text})),
-    strokes: d.strokes.map(s => ({t: s.t, c: s.c, w: s.w, p: s.pts.join(',')}))};
+  return {stk: d.stk || [], mood: d.mood, updated: d.updated, refl: d.refl || {}, texts: d.texts.map(t => ({id: t.id, x: t.x, y: t.y, s: t.s, c: t.c, text: t.text, ...(t.wd ? {wd: t.wd} : {})})),
+    strokes: d.strokes.map(s => ({t: s.t, c: s.c, w: s.w, p: s.pts.join(','), ...(s.wd ? {wd: s.wd} : {})}))};
 }
 const isEmpty = d => !d.mood && !(d.stk || []).length && !Object.values(d.refl || {}).some(a => a && a.length) && !d.texts.some(t => t.text.trim()) && !d.strokes.length;
 function ensure(k) { if (!days[k]) { days[k] = decode(lsGet('day:' + k)) || blank(); syncMood(k); } return days[k]; }
@@ -599,7 +610,8 @@ function buildPage(k, side, live) {
   }
   if (ed && tool === 'sticker') {
     el.classList.add('stkedit');
-    const edr = stickerEditor(el, () => ensure(k).stk, () => u, () => touch(k), null, () => { active = k; pushHist(k); });
+    const canDelSt = s => canDelete(k, s); canDelSt.k = k;
+    const edr = stickerEditor(el, () => ensure(k).stk, () => u, () => touch(k), null, () => { active = k; pushHist(k); }, canDelSt);
     if (pendingStk && (d.stk || []).some(x => x.id === pendingStk)) { const id = pendingStk; pendingStk = null; setTimeout(() => edr.select(id), 0); }
   }
   paint(el.querySelector('canvas'), d);
@@ -638,7 +650,9 @@ function textEl(k, t, live) {
   e.className = 'tx'; e.dataset.id = t.id;
   e.style.cssText = `left:${t.x * u}px;top:${t.y * u}px;font-size:${t.s * u}px;line-height:${LS * u}px;color:${t.c};max-width:${(975 - t.x) * u}px`;
   e.textContent = t.text;
-  if (live && tool === 'text') {
+  if (live && tool === 'text' && t.text.trim() && !canDelete(k, t)) {
+    e.addEventListener('click', () => noDelete(k, t)); // Bearbeiten wäre Löschen: gesperrt
+  } else if (live && tool === 'text') {
     e.contentEditable = 'true';
     e.spellcheck = false;
     e.addEventListener('focus', () => { active = k; pushHist(k); showDel(e, k, t); });
@@ -683,7 +697,7 @@ function wirePage(el, k) {
     el.querySelector('.hint')?.remove();
     if (tool === 'eraser') { erasing = true; eraseAt(k, cv, x, y); return; }
     const w = (tool === 'marker' ? MARK_W : PEN_W)[size];
-    st = {t: tool, c: color, w, pts: [Math.round(x), Math.round(y)]};
+    st = {t: tool, c: color, w, pts: [Math.round(x), Math.round(y)], ...writtenOn(k)};
     ctx = paint(cv, d); strokeStyle(ctx, st);
     ctx.beginPath(); ctx.arc(x, y, w / 2, 0, 7); ctx.fill();
   });
@@ -721,7 +735,7 @@ function wirePage(el, k) {
     const d = days[k] || (days[k] = blank());
     pushHist(k);
     const ty = Math.max(TOP, TOP + Math.floor((y - TOP) / LS) * LS);
-    const t = {id: Math.random().toString(36).slice(2, 9), x: Math.round(Math.min(Math.max(x - 10, 100), 860)), y: ty, s: TEXT_S[size], c: color, text: ''};
+    const t = {id: Math.random().toString(36).slice(2, 9), x: Math.round(Math.min(Math.max(x - 10, 100), 860)), y: ty, s: TEXT_S[size], c: color, text: '', ...writtenOn(k)};
     d.texts.push(t);
     el.querySelector('.hint')?.remove();
     const e = textEl(k, t, true); el.querySelector('.texts').appendChild(e); e.focus();
@@ -730,7 +744,11 @@ function wirePage(el, k) {
 function eraseAt(k, cv, x, y) {
   const d = days[k], r = 14;
   const before = d.strokes.length;
-  d.strokes = d.strokes.filter(s => { const p = s.pts, rr = r + s.w / 2; for (let i = 0; i < p.length; i += 2) if (Math.abs(p[i] - x) < rr && Math.abs(p[i + 1] - y) < rr) return false; return true; });
+  d.strokes = d.strokes.filter(s => {
+    const p = s.pts, rr = r + s.w / 2;
+    for (let i = 0; i < p.length; i += 2) if (Math.abs(p[i] - x) < rr && Math.abs(p[i + 1] - y) < rr) { if (canDelete(k, s)) return false; noDelete(k, s); return true; }
+    return true;
+  });
   if (d.strokes.length !== before) { paint(cv, d); touch(k); }
 }
 
@@ -1134,7 +1152,7 @@ $('#chart').addEventListener('click', ev => {
 /* ---------- Sticker anfassen: verschieben, Ecke ziehen = Größe + Drehung ---------- */
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 let stkDeselAt = 0, pendingStk = null;
-function stickerEditor(root, getList, U, onChange, onSel, onStart) {
+function stickerEditor(root, getList, U, onChange, onSel, onStart, canDel) {
   let sel = null, act = null;
   const find = id => (getList() || []).find(x => x.id === id);
   const imOf = id => root.querySelector(`.sticker[data-id="${id}"]`);
@@ -1159,6 +1177,7 @@ function stickerEditor(root, getList, U, onChange, onSel, onStart) {
     if (t.closest('.sx')) {
       ev.preventDefault(); ev.stopImmediatePropagation(); onStart && onStart();
       const l = getList(), i = l.findIndex(x => x.id === sel);
+      if (i >= 0 && canDel && !canDel(l[i])) { noDelete(canDel.k, l[i]); stkDeselAt = Date.now(); return; }
       if (i >= 0) { const [s] = l.splice(i, 1); const im = imOf(s.id); im && im.remove(); sel = null; handles(); onChange(s, 'del'); onSel && onSel(null); }
       stkDeselAt = Date.now(); return;
     }
@@ -1407,7 +1426,7 @@ $('#cropOk').onclick = async () => {
     if (cropTarget) {
       const k = cropTarget.k, d = ensure(k);
       pushHist(k); d.stk = d.stk || [];
-      Object.assign(st, {x: clamp(cropTarget.x, 120, 880), y: clamp(cropTarget.y, 120, PHu() - 120), w: 240, r: 0});
+      Object.assign(st, {x: clamp(cropTarget.x, 120, 880), y: clamp(cropTarget.y, 120, PHu() - 120), w: 240, r: 0, ...writtenOn(k)});
       d.stk.push(st); touch(k); cropTarget = null; pendingStk = st.id;
       $('#cropVeil').hidden = true; render();
     } else {
