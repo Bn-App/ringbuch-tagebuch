@@ -1,0 +1,36 @@
+# Prüft jeden Pull Request: Lint und Unit-Tests (siehe CLAUDE.md).
+name: CI
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pruefen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Lint und Unit-Tests
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon lintDebug testDebugUnitTest
+
+      - name: Berichte hochladen
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: berichte
+          path: |
+            app/build/reports/
+            app/build/test-results/
