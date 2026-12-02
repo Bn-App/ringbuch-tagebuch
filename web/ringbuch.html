@@ -396,7 +396,7 @@ function decode(o) {
     strokes: Array.isArray(o.strokes) ? o.strokes.map(s => ({t: s.t, c: s.c, w: s.w, pts: String(s.p || '').split(',').filter(Boolean).map(Number), ...(s.wd ? {wd: s.wd} : {})})) : []};
 }
 function encode(d) {
-  return {stk: d.stk || [], mood: d.mood, updated: d.updated, refl: d.refl || {}, texts: d.texts.map(t => ({id: t.id, x: t.x, y: t.y, s: t.s, c: t.c, text: t.text, ...(t.wd ? {wd: t.wd} : {}), ...(t.em ? {em: 1} : {})})),
+  return {stk: d.stk || [], mood: d.mood, updated: d.updated, refl: d.refl || {}, texts: d.texts.map(t => ({id: t.id, x: t.x, y: t.y, s: t.s, c: t.c, text: t.text, ...(t.wd ? {wd: t.wd} : {}), ...(t.em ? {em: 1} : {}), ...(t.r ? {r: t.r} : {})})),
     strokes: d.strokes.map(s => ({t: s.t, c: s.c, w: s.w, p: s.pts.join(','), ...(s.wd ? {wd: s.wd} : {})}))};
 }
 const isEmpty = d => !d.mood && !(d.stk || []).length && !Object.values(d.refl || {}).some(a => a && a.length) && !d.texts.some(t => t.text.trim()) && !d.strokes.length;
@@ -720,6 +720,7 @@ function textEl(k, t, live) {
   e.className = 'tx'; e.dataset.id = t.id;
   e.style.cssText = `left:${t.x * u}px;top:${t.y * u}px;font-size:${t.s * u}px;line-height:${LS * u}px;color:${t.c};max-width:${(975 - t.x) * u}px`;
   if (t.em) e.style.lineHeight = '1.15';
+  if (t.r) e.style.transform = `rotate(${t.r}deg)`;
   const editing = live && tool === 'text' && !(t.text.trim() && !canDelete(k, t));
   if (editing) e.textContent = t.text; else fillText(e, t.text); // Links und YouTube-Karten nur außerhalb der Bearbeitung
   if (live && tool === 'text' && t.text.trim() && !canDelete(k, t)) {
@@ -745,14 +746,36 @@ function textEl(k, t, live) {
   if (live) e.addEventListener('click', ev => { if (tool !== 'eraser') return; ev.preventDefault(); ev.stopPropagation(); askDelText(e, k, t); });
   return e;
 }
-let delBtn = null, moveBtn = null, delFor = null;
+let delBtn = null, moveBtn = null, rotBtn = null, delFor = null;
 function showDel(e, k, t) {
   hideDel(); delFor = e;
   delBtn = document.createElement('button'); delBtn.className = 'txdel'; delBtn.textContent = '×'; delBtn.setAttribute('aria-label', 'Text löschen');
   delBtn.onpointerdown = ev => { ev.preventDefault(); ev.stopPropagation(); const d = days[k]; d.texts = d.texts.filter(x => x !== t); e.remove(); hideDel(); touch(k); };
   moveBtn = document.createElement('button'); moveBtn.className = 'txmove'; moveBtn.textContent = '✥'; moveBtn.setAttribute('aria-label', 'Text verschieben');
   moveBtn.onpointerdown = ev => startMove(ev, e, k, t);
-  e.closest('.page').appendChild(delBtn); e.closest('.page').appendChild(moveBtn); placeDel(e);
+  e.closest('.page').appendChild(delBtn); e.closest('.page').appendChild(moveBtn);
+  if (e.querySelector('a.yt')) { // YouTube-Karte: zusätzlich drehen
+    rotBtn = document.createElement('button'); rotBtn.className = 'txmove'; rotBtn.textContent = '↻'; rotBtn.setAttribute('aria-label', 'Karte drehen');
+    rotBtn.onpointerdown = ev => startRotate(ev, e, k, t);
+    e.closest('.page').appendChild(rotBtn);
+  }
+  placeDel(e);
+}
+function startRotate(ev, e, k, t) {
+  ev.preventDefault(); ev.stopPropagation();
+  if (!canDelete(k, t)) { noDelete(k, t); return; }
+  const btn = ev.currentTarget; pushHist(k);
+  try { btn.setPointerCapture(ev.pointerId); } catch (x) {}
+  const c = () => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+  const [cx, cy] = c(), a0 = Math.atan2(ev.clientY - cy, ev.clientX - cx), r0 = t.r || 0;
+  btn.onpointermove = m => {
+    let r = r0 + (Math.atan2(m.clientY - cy, m.clientX - cx) - a0) * 180 / Math.PI;
+    r = ((Math.round(r) + 540) % 360) - 180;
+    if (Math.abs(r) < 4) r = 0; // rastet bei waagerecht ein
+    t.r = r; e.style.transform = r ? `rotate(${r}deg)` : '';
+  };
+  const up = () => { btn.onpointermove = btn.onpointerup = btn.onpointercancel = null; if (!t.r) delete t.r; touch(k); };
+  btn.onpointerup = up; btn.onpointercancel = up;
 }
 function startMove(ev, e, k, t) {
   ev.preventDefault(); ev.stopPropagation();
@@ -768,7 +791,7 @@ function startMove(ev, e, k, t) {
   const up = () => { btn.onpointermove = btn.onpointerup = btn.onpointercancel = null; touch(k); };
   btn.onpointerup = up; btn.onpointercancel = up;
 }
-function placeDel(e) { if (!delBtn) return; delBtn.style.left = (e.offsetLeft + e.offsetWidth - 12) + 'px'; delBtn.style.top = (e.offsetTop - 18) + 'px'; if (moveBtn) { moveBtn.style.left = (e.offsetLeft - 16) + 'px'; moveBtn.style.top = (e.offsetTop - 18) + 'px'; } }
+function placeDel(e) { if (!delBtn) return; delBtn.style.left = (e.offsetLeft + e.offsetWidth - 12) + 'px'; delBtn.style.top = (e.offsetTop - 18) + 'px'; if (moveBtn) { moveBtn.style.left = (e.offsetLeft - 16) + 'px'; moveBtn.style.top = (e.offsetTop - 18) + 'px'; } if (rotBtn) { rotBtn.style.left = (e.offsetLeft + e.offsetWidth - 12) + 'px'; rotBtn.style.top = (e.offsetTop + e.offsetHeight - 12) + 'px'; } }
 /* Radierer auf einem Textfeld: erst nachfragen, ob das ganze Textfeld weg soll */
 let askEl = null;
 function closeAsk() { if (askEl) { askEl.remove(); askEl = null; } }
@@ -787,7 +810,7 @@ function askDelText(e, k, t) {
   document.body.appendChild(askEl);
 }
 document.addEventListener('pointerdown', ev => { if (askEl && !ev.target.closest('.askdel')) closeAsk(); if (delBtn && tool !== 'text' && !ev.target.closest('.tx,.txdel,.txmove')) hideDel(); }, true);
-function hideDel() { delFor = null; closeAsk(); if (delBtn) { delBtn.remove(); delBtn = null; } if (moveBtn) { moveBtn.remove(); moveBtn = null; } }
+function hideDel() { delFor = null; if (rotBtn) { rotBtn.remove(); rotBtn = null; } closeAsk(); if (delBtn) { delBtn.remove(); delBtn = null; } if (moveBtn) { moveBtn.remove(); moveBtn = null; } }
 
 function pushHist(k) { (hist[k] = hist[k] || []).push(JSON.stringify(encode(days[k]))); if (hist[k].length > 40) hist[k].shift(); }
 
