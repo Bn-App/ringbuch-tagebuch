@@ -27,6 +27,9 @@ import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import de.ringbuch.bridge.NativeBridge
+import androidx.window.layout.FoldingFeature
+import androidx.window.layout.WindowInfoTracker
+import de.ringbuch.fold.FoldJson
 import de.ringbuch.lock.BiometricLock
 import de.ringbuch.lock.LockPolicy
 import de.ringbuch.notify.MoodReminder
@@ -56,6 +59,7 @@ class MainActivity : AppCompatActivity() {
     private val prefs by lazy { getSharedPreferences("ringbuch", MODE_PRIVATE) }
     private var lockEnabled = false
     private var stoppedAt = 0L // 0 = war nicht im Hintergrund
+    private var foldJs: String? = null // zuletzt gemeldete Faltkante (wird nach dem Laden der Seite erneut gesendet)
     private var skipLockOnce = false // z. B. nach der Fotoauswahl
 
     // Erinnerung: Benachrichtigungs-Berechtigung und „Tag öffnen“ aus der Benachrichtigung
@@ -158,6 +162,7 @@ class MainActivity : AppCompatActivity() {
             override fun onPageFinished(view: WebView, url: String) {
                 insetsJs?.let { view.evaluateJavascript(it, null) }
                 pendingOpenDay?.let { openDay(it); pendingOpenDay = null }
+                foldJs?.let { view.evaluateJavascript(it, null) }
             }
         }
 
@@ -176,6 +181,25 @@ class MainActivity : AppCompatActivity() {
         }
 
         applyInsets(root)
+
+        // Faltkante des Fold: bei jeder Änderung an die Seite melden (docs/SPEC.md 7)
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                WindowInfoTracker.getOrCreate(this@MainActivity).windowLayoutInfo(this@MainActivity).collect { info ->
+                    val fold = info.displayFeatures.filterIsInstance<FoldingFeature>().firstOrNull()
+                    val json = if (fold == null) FoldJson.NONE else fold.bounds.let { b ->
+                        FoldJson.of(
+                            flat = fold.state == FoldingFeature.State.FLAT,
+                            vertical = fold.orientation == FoldingFeature.Orientation.VERTICAL,
+                            left = b.left, top = b.top, width = b.width(), height = b.height(),
+                            density = resources.displayMetrics.density,
+                        )
+                    }
+                    foldJs = "window.Ringbuch&&window.Ringbuch.onFold&&window.Ringbuch.onFold($json)"
+                    webView.evaluateJavascript(foldJs!!, null)
+                }
+            }
+        }
 
         // Installer-Fehler (kommen aus dem Receiver) an die Seite weitergeben.
         lifecycleScope.launch {
