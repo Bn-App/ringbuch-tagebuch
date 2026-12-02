@@ -141,6 +141,13 @@ canvas.ink{position:absolute;inset:0;width:100%;height:100%;z-index:1}
 .rm-wrap .rm.hov{background:#2a6fdb;transform:scale(1.15)}
 .rm-wrap .rm svg{width:26px;height:26px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .rm-wrap .rm i{position:absolute;top:100%;margin-top:4px;font:700 12px/1 Nunito,system-ui,sans-serif;font-style:normal;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.8);white-space:nowrap}
+.rm-wrap .rmp{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--paper);color:var(--ink);border-radius:18px;padding:8px;box-shadow:0 10px 34px rgba(0,0,0,.5);animation:rmpop .15s}
+.rm-wrap .rmt{display:flex;gap:4px;margin-bottom:6px}
+.rm-wrap .rmt button{flex:1;font-size:22px;padding:6px 0;border-radius:10px;border:0;background:rgba(0,0,0,.07)}
+.rm-wrap .rmt button.on{background:#2a6fdb}
+.rm-wrap .rmg{display:grid;grid-template-columns:repeat(8,1fr);gap:2px}
+.rm-wrap .rmg button{font-size:26px;line-height:1;padding:5px 0;border:0;border-radius:8px;background:none}
+.rm-wrap .rmg button:active{background:rgba(42,111,219,.3)}
 .rm-wrap .dot{position:absolute;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px rgba(0,0,0,.3)}
 @keyframes rmpop{from{transform:scale(.3);opacity:0}}
 .askdel{position:fixed;z-index:20;background:var(--paper);color:var(--ink);padding:8px 10px;border-radius:12px;display:flex;align-items:center;gap:8px;box-shadow:0 8px 24px rgba(0,0,0,.35);font-weight:700}
@@ -818,12 +825,20 @@ function pushHist(k) { (hist[k] = hist[k] || []).push(JSON.stringify(encode(days
 function toUnits(el, ev) { const r = el.getBoundingClientRect(); return [(ev.clientX - r.left) / u, (ev.clientY - r.top) / u]; }
 /* ---------- Ringmenü (1 s halten oder dreimal schnell tippen) ---------- */
 const RING_TOOLS = [{id: 'pen', n: 'Stift'}, {id: 'eraser', n: 'Radierer'}, {id: 'text', n: 'Text'}, {id: 'sticker', n: 'Sticker'}, {id: 'emoji', n: 'Smileys', ch: '😊'}];
-const RING_EMOJI = ['😊', '😂', '😍', '🥰', '😢', '😡', '😴', '👍', '❤️', '🎉', '⭐', '🔥'];
+const EMOJI_SETS = [
+  {t: '😊', n: 'Gesichter', l: '😀 😃 😄 😁 😆 😅 😂 🤣 🥲 😊 😇 🙂 🙃 😉 😌 😍 🥰 😘 😋 😛 😜 🤪 😎 🤓 🥳 🤩 😏 😒 🙄 😬 😔 😪 😴 🤒 🤕 🤢 🥵 🥶 🤯 🤔 🤗 🤭 😮 😲 😳 🥺 😢 😭 😱 😖 😞 😓 😩 🥱 😤 😡 🤬 😈 💀 🙈'},
+  {t: '❤️', n: 'Herzen und Gesten', l: '❤️ 🧡 💛 💚 💙 💜 🖤 🤍 🤎 💔 💕 💞 💓 💗 💖 💘 💝 💯 ✨ 🌟 ⭐ 💫 🔥 💥 🎉 🎊 👍 👎 👏 🙌 🤝 🙏 💪 👌 ✌️ 🤞 🤟 🤘 👋 ✋ 👊 ✊ 👀 🧠 💤 💢 💭 🗯️ ☮️ ♾️'},
+  {t: '🌳', n: 'Natur und Tiere', l: '🌞 🌤️ ⛅ ☁️ 🌧️ ⛈️ ❄️ ☃️ 🌈 🌙 🌸 🌹 🌻 🌷 🌼 🍀 🌲 🌴 🌵 🍁 🍂 🌊 🐶 🐱 🐭 🐹 🐰 🦊 🐻 🐼 🐨 🐯 🦁 🐮 🐷 🐸 🐵 🐔 🐧 🐦 🦋 🐝 🐞 🐢 🐙 🐬 🐳 🦄 🐴'},
+  {t: '🍕', n: 'Essen und Trinken', l: '🍎 🍌 🍉 🍇 🍓 🍒 🍑 🍍 🥭 🥝 🍅 🥑 🥕 🌽 🍞 🧀 🍳 🥞 🍔 🍟 🍕 🌭 🌮 🍝 🍣 🍜 🍰 🎂 🍦 🍩 🍪 🍫 🍿 ☕ 🍵 🍺 🍷 🥂 🍹 🥤 🧁 🍭 🍬 🥗 🍲 🍙 🍱 🥪'},
+  {t: '⚽', n: 'Aktivitäten und Dinge', l: '⚽ 🏀 🏈 🎾 🏐 🏓 🚴 🏃 🧘 🏊 ⛰️ 🏕️ 🎮 🎲 🎯 🎸 🎹 🎤 🎧 🎬 📚 ✏️ 🎨 🧩 🛒 ✈️ 🚗 🚲 🚆 ⏰ 📱 💻 📷 🎁 🏠 💼 💡 🔑 🔔 🎈 🧸 📝 📅 💊 🛌 🏖️ 🎓 🏆 ✅'},
+].map(c => ({...c, l: c.l.split(' ')}));
+let emojiTab = 0;
 let ringEl = null, ringSt = null, ringSwallowUntil = 0, ringBypass = false, ringOpenedAt = 0;
 const rid = () => Math.random().toString(36).slice(2, 9);
 function closeRing() { if (ringEl) { ringEl.remove(); ringEl = null; ringSt = null; } }
 function ringItems(kind) {
-  const items = kind === 'emoji' ? RING_EMOJI.map(c => ({id: 'e:' + c, ch: c})) : RING_TOOLS;
+  if (kind === 'emoji') { emojiPanel(); return; }
+  const items = RING_TOOLS;
   const R = items.length > 6 ? 128 : 96, n = items.length;
   const cx = Math.min(Math.max(ringSt.cx, R + 50), innerWidth - R - 50), cy = Math.min(Math.max(ringSt.cy, R + 50), innerHeight - R - 60);
   ringEl.innerHTML = '<div class="dot" style="left:' + ringSt.cx + 'px;top:' + ringSt.cy + 'px"></div>';
@@ -836,6 +851,11 @@ function ringItems(kind) {
     ringEl.appendChild(b);
   });
 }
+function emojiPanel() { // viele Smileys in Gruppen (ohne Scrollen: Gruppen als Reiter)
+  const c = EMOJI_SETS[emojiTab], w = Math.min(innerWidth - 24, 400);
+  ringEl.innerHTML = '<div class="rmp" style="width:' + w + 'px"><div class="rmt">' + EMOJI_SETS.map((x, i) => '<button data-tab="' + i + '" aria-label="' + x.n + '"' + (i === emojiTab ? ' class="on"' : '') + '>' + x.t + '</button>').join('') + '</div>' +
+    '<div class="rmg">' + c.l.map(e => '<button data-e="' + e + '">' + e + '</button>').join('') + '</div></div>';
+}
 function openRing(k, x, y, cx, cy) {
   if (!canEdit(k)) { lockToast(k); return; }
   closeRing(); hideDel();
@@ -844,7 +864,11 @@ function openRing(k, x, y, cx, cy) {
   document.body.appendChild(ringEl);
   ringItems('main');
   try { navigator.vibrate && navigator.vibrate(25); } catch (e) {}
-  ringEl.addEventListener('click', ev => { if (Date.now() - ringOpenedAt < 600) return; /* Klick vom Loslassen nach dem Öffnen */ const b = ev.target.closest('.rm'); if (b) ringChoose(b.dataset.id); else closeRing(); });
+  ringEl.addEventListener('click', ev => { if (Date.now() - ringOpenedAt < 600) return; /* Klick vom Loslassen nach dem Öffnen */
+    const tb = ev.target.closest('[data-tab]'); if (tb) { emojiTab = +tb.dataset.tab; emojiPanel(); return; }
+    const eb = ev.target.closest('[data-e]'); if (eb) { ringChoose('e:' + eb.dataset.e); return; }
+    if (ev.target.closest('.rmp')) return;
+    const b = ev.target.closest('.rm'); if (b) ringChoose(b.dataset.id); else closeRing(); });
 }
 function ringChoose(id) {
   if (!ringSt) return;
