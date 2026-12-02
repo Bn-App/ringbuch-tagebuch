@@ -1,0 +1,64 @@
+# Baut bei jedem Tag "vX.Y.Z" eine signierte Release-APK und legt sie als GitHub Release ab.
+# Benötigte Secrets: KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD
+# Optional (Code privat, Releases öffentlich): RELEASES_REPO = "owner/ringbuch-releases" als Repo-Variable
+# und Secret RELEASES_TOKEN (Fine-grained PAT mit "Contents: Read and write" nur für dieses Repo).
+name: Release APK
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Keystore aus Secret wiederherstellen
+        run: |
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+
+      - name: Release-APK bauen
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon testReleaseUnitTest assembleRelease
+
+      - name: APK umbenennen, Signatur prüfen, Prüfsumme
+        run: |
+          VERSION="${RELEASE_TAG#v}"
+          mkdir -p out
+          cp app/build/outputs/apk/release/app-release.apk "out/ringbuch-$VERSION.apk"
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --print-certs "out/ringbuch-$VERSION.apk"
+          (cd out && sha256sum "ringbuch-$VERSION.apk" | cut -d' ' -f1 > "ringbuch-$VERSION.apk.sha256")
+          rm -f "$RUNNER_TEMP/release.jks"
+
+      - name: GitHub Release anlegen
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: Ringbuch ${{ github.ref_name }}
+          generate_release_notes: true
+          files: out/*
+          # Für getrenntes öffentliches Release-Repo die nächsten zwei Zeilen einkommentieren:
+          # repository: ${{ vars.RELEASES_REPO }}
+          # token: ${{ secrets.RELEASES_TOKEN }}

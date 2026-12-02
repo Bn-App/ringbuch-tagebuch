@@ -1,0 +1,15 @@
+# Android / Gradle
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+captures/
+.externalNativeBuild/
+.cxx/
+app/src/main/assets/web/
+# Signatur – niemals einchecken
+*.jks
+*.keystore
+*.b64
+keystore.properties
