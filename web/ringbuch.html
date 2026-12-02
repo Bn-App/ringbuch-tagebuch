@@ -242,7 +242,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:#1d4450}
     <div class="field"><label>Papier</label><div class="seg" id="paperSeg"><button data-p="liniert">Liniert</button><button data-p="kariert">Kariert</button></div></div>
     <div class="field"><label for="remOn">Tägliche Stimmungs-Erinnerung</label><input type="checkbox" id="remOn"></div>
     <div class="field"><label for="remTime">Uhrzeit</label><input type="time" id="remTime" value="20:00"></div>
-    <p class="note">Die Erinnerung erscheint, wenn das Tagebuch zur eingestellten Zeit offen ist, oder beim nächsten Öffnen danach. Echte Handy-Benachrichtigungen kommen mit der Android-App.</p>
+    <p class="note" id="remNote">Die Erinnerung erscheint, wenn das Tagebuch zur eingestellten Zeit offen ist, oder beim nächsten Öffnen danach. Echte Handy-Benachrichtigungen kommen mit der Android-App.</p>
     <div class="field"><label>Buchdeckel</label><button class="btn sm" id="openEd">Gestalten</button></div>
     <div class="field"><label>PIN zum Öffnen</label><span class="row" style="gap:6px"><span class="small" id="pinState"></span><button class="btn sm" id="pinSet">Festlegen</button><button class="btn sm" id="pinOff" hidden>Entfernen</button></span></div>
     <div class="field" id="bioRow"><label>Fingerabdruck</label><span class="row" style="gap:6px"><span class="small" id="bioState"></span><button class="btn sm" id="bioSet">Einrichten</button></span></div>
@@ -1679,8 +1679,8 @@ $('#setBtn').onclick = () => {
   updateStoreNote(); syncTools(); syncSec(); syncDrive(); $('#setVeil').hidden = false;
 };
 $('#paperSeg').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; settings.paper = b.dataset.p; saveSettings(); syncTools(); render(); };
-$('#remOn').onchange = () => { settings.remindOn = $('#remOn').checked; saveSettings(); };
-$('#remTime').onchange = () => { if ($('#remTime').value) { settings.remind = $('#remTime').value; promptedFor = null; saveSettings(); } };
+$('#remOn').onchange = () => { settings.remindOn = $('#remOn').checked; saveSettings(); syncReminder(true); };
+$('#remTime').onchange = () => { if ($('#remTime').value) { settings.remind = $('#remTime').value; promptedFor = null; saveSettings(); syncReminder(true); } };
 $('#setClose').onclick = () => { $('#setVeil').hidden = true; checkReminder(); };
 [$('#moodVeil'), $('#setVeil')].forEach(v => v.addEventListener('click', ev => { if (ev.target === v) v.hidden = true; }));
 $('#reflVeil').addEventListener('click', ev => { if (ev.target === $('#reflVeil')) $('#reflDone').click(); });
@@ -1714,6 +1714,18 @@ window.Ringbuch.lock = () => { // von der App nach mehr als 60 s im Hintergrund:
   if (!$('#pinVeil').hidden) endPin(null);
   if (!closed) closeBook();
 };
+/* Android-App: Erinnerung als Benachrichtigung planen (ask = Berechtigung notfalls erfragen) */
+function syncReminder(ask) {
+  if (!(window.RingbuchNative && window.__ringbuchCall)) return Promise.resolve();
+  const [h, m] = (settings.remind || '20:00').split(':').map(Number);
+  return window.__ringbuchCall('setReminder', {enabled: !!settings.remindOn, hour: h || 0, minute: m || 0, ask: !!ask})
+    .then(r => { if (settings.remindOn && r && r.granted === false) toast('Benachrichtigungen sind für Ringbuch ausgeschaltet. Erlaube sie in den Android-Einstellungen.'); })
+    .catch(() => {});
+}
+window.Ringbuch.openDay = k => { // aus der Benachrichtigung: Tag öffnen (bei aktiver PIN mit Abfrage)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || k > todayKey()) return;
+  if (closed) { cur = k; openBook(); } else jump(k);
+};
 window.Ringbuch.onBack = () => {
   if (ringEl) { closeRing(); return true; } // true = Seite hat die Zurück-Taste selbst behandelt
   if (!$('#pinVeil').hidden) { $('#pinCancel').click(); return true; }
@@ -1729,6 +1741,7 @@ window.Ringbuch.onBack = () => {
 if (window.RingbuchNative && window.__ringbuchCall) {
   const call = window.__ringbuchCall;
   let upd = null, busy = false;
+  $('#remNote').textContent = 'Zur eingestellten Uhrzeit bekommst du eine Benachrichtigung, solange für heute noch keine Stimmung eingetragen ist.';
   const btn = $('#updBtn'), note = t => { $('#updNote').textContent = t || ''; $('#updNote').hidden = !t; };
   $('#updRow').hidden = false;
   call('getAppInfo').then(i => { $('#updVer').textContent = 'Version ' + i.versionName; }).catch(() => {});
@@ -1755,6 +1768,6 @@ if (window.RingbuchNative && window.__ringbuchCall) {
     busy = false; btn.disabled = false;
   };
 }
-initCloud().then(syncSec);
+initCloud().then(syncSec).then(() => syncReminder(false));
 }
 </script>

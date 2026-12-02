@@ -1,5 +1,6 @@
 package de.ringbuch
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.graphics.Color
@@ -28,6 +29,8 @@ import androidx.webkit.WebViewFeature
 import de.ringbuch.bridge.NativeBridge
 import de.ringbuch.lock.BiometricLock
 import de.ringbuch.lock.LockPolicy
+import de.ringbuch.notify.MoodReminder
+import org.json.JSONObject
 import de.ringbuch.store.LocalStore
 import de.ringbuch.update.AppUpdater
 import de.ringbuch.update.UpdateEvents
@@ -55,6 +58,15 @@ class MainActivity : AppCompatActivity() {
     private var stoppedAt = 0L // 0 = war nicht im Hintergrund
     private var skipLockOnce = false // z. B. nach der Fotoauswahl
 
+    // Erinnerung: Benachrichtigungs-Berechtigung und „Tag öffnen“ aus der Benachrichtigung
+    private var pendingPermission: ((Boolean) -> Unit)? = null
+    private var pendingOpenDay: String? = null
+    private val notificationPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            pendingPermission?.invoke(granted)
+            pendingPermission = null
+        }
+
     private val pickMedia =
         registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
             fileCallback?.onReceiveValue(uri?.let { arrayOf(it) })
@@ -68,6 +80,7 @@ class MainActivity : AppCompatActivity() {
 
         store = LocalStore(filesDir)
         lockEnabled = prefs.getBoolean(PREF_LOCK, false)
+        if (savedInstanceState == null) pendingOpenDay = intent?.getStringExtra(EXTRA_OPEN_DAY)
         applySecure()
         biometric = BiometricLock(this)
         shimJs = assets.open("shim.js").bufferedReader(Charsets.UTF_8).use { it.readText() }
@@ -91,6 +104,17 @@ class MainActivity : AppCompatActivity() {
 
         bridge = NativeBridge(webView, store, AppUpdater(applicationContext), object : NativeBridge.Host {
             override fun unlock(onResult: (String) -> Unit) { runOnUiThread { biometric.prompt(onResult) } }
+            override fun setReminder(enabled: Boolean, hour: Int, minute: Int, ask: Boolean, onResult: (Boolean) -> Unit) {
+                runOnUiThread {
+                    MoodReminder.configure(applicationContext, enabled, hour, minute)
+                    if (!enabled || MoodReminder.hasPermission(this@MainActivity)) { onResult(true); return@runOnUiThread }
+                    if (!ask && MoodReminder.wasAsked(this@MainActivity)) { onResult(false); return@runOnUiThread }
+                    MoodReminder.markAsked(this@MainActivity)
+                    pendingPermission = onResult
+                    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
+
             override fun setLock(enabled: Boolean) {
                 runOnUiThread {
                     lockEnabled = enabled
@@ -133,6 +157,7 @@ class MainActivity : AppCompatActivity() {
 
             override fun onPageFinished(view: WebView, url: String) {
                 insetsJs?.let { view.evaluateJavascript(it, null) }
+                pendingOpenDay?.let { openDay(it); pendingOpenDay = null }
             }
         }
 
@@ -209,6 +234,17 @@ class MainActivity : AppCompatActivity() {
         webView.saveState(outState)
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intent.getStringExtra(EXTRA_OPEN_DAY)?.let { openDay(it) }
+    }
+
+    /** Aus der Erinnerung: Seite für diesen Tag öffnen (die Seite fragt bei aktiver PIN selbst danach). */
+    private fun openDay(day: String) {
+        webView.evaluateJavascript("window.Ringbuch&&window.Ringbuch.openDay&&window.Ringbuch.openDay(${JSONObject.quote(day)})", null)
+    }
+
     /** Solange die PIN aktiv ist: kein Inhalt in „Letzte Apps“ und keine Screenshots. */
     private fun applySecure() {
         if (lockEnabled) window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
@@ -251,10 +287,11 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
-    private companion object {
-        const val PREF_LOCK = "lock_enabled"
-        const val DOMAIN = "appassets.androidplatform.net"
-        const val ORIGIN = "https://$DOMAIN"
-        const val START_URL = "$ORIGIN/assets/web/ringbuch.html"
+    companion object {
+        private const val PREF_LOCK = "lock_enabled"
+        const val EXTRA_OPEN_DAY = "open_day"
+        private const val DOMAIN = "appassets.androidplatform.net"
+        private const val ORIGIN = "https://$DOMAIN"
+        private const val START_URL = "$ORIGIN/assets/web/ringbuch.html"
     }
 }
