@@ -492,7 +492,9 @@ async function initCloud() {
   updateStoreNote();
 }
 function updateStoreNote() {
-  $('#storeNote').textContent = cloud ? 'Deine Einträge werden privat in deinem Claude-Konto gespeichert und sind auf allen Geräten da.' : 'Deine Einträge werden nur in diesem Browser gespeichert.';
+  $('#storeNote').textContent = window.RingbuchNative
+    ? 'Deine Einträge werden nur auf diesem Handy gespeichert, nicht in der Cloud. Die Sicherung in Google Drive kommt noch.'
+    : cloud ? 'Deine Einträge werden privat in deinem Claude-Konto gespeichert und sind auf allen Geräten da.' : 'Deine Einträge werden nur in diesem Browser gespeichert.';
 }
 
 /* ---------- Zustand ---------- */
