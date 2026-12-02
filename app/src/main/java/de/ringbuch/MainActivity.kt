@@ -1,0 +1,186 @@
+package de.ringbuch
+
+import android.annotation.SuppressLint
+import android.content.Intent
+import android.graphics.Color
+import android.net.Uri
+import android.os.Bundle
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.webkit.WebViewAssetLoader
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+import de.ringbuch.bridge.NativeBridge
+import de.ringbuch.store.LocalStore
+import java.io.File
+import kotlin.math.roundToInt
+
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var webView: WebView
+    private lateinit var bridge: NativeBridge
+    private lateinit var store: LocalStore
+    private lateinit var shimJs: String
+    private var fileCallback: ValueCallback<Array<Uri>>? = null
+    private var insetsJs: String? = null
+
+    private val pickMedia =
+        registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+            fileCallback?.onReceiveValue(uri?.let { arrayOf(it) })
+            fileCallback = null
+        }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+
+        store = LocalStore(filesDir)
+        shimJs = assets.open("shim.js").bufferedReader(Charsets.UTF_8).use { it.readText() }
+
+        val root = FrameLayout(this)
+        webView = WebView(this).apply {
+            setBackgroundColor(getColor(R.color.ringbuch_bg))
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+        }
+        root.addView(webView, FrameLayout.LayoutParams(-1, -1))
+        setContentView(root)
+
+        bridge = NativeBridge(webView, store)
+        webView.addJavascriptInterface(bridge, "RingbuchNative")
+
+        val assetLoader = WebViewAssetLoader.Builder()
+            .setDomain(DOMAIN)
+            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            // ringbuch.html zeigt Sticker-Bilder unter /_blob/<id> an.
+            .addPathHandler("/_blob/") { path -> blobResponse(path) }
+            .build()
+
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            WebViewCompat.addDocumentStartJavaScript(webView, shimJs, setOf(ORIGIN))
+        }
+
+        webView.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
+                assetLoader.shouldInterceptRequest(request.url)
+
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                val uri = request.url
+                if (uri.scheme == "https" && uri.host == DOMAIN) return false
+                if (uri.scheme == "http" || uri.scheme == "https") {
+                    try { startActivity(Intent(Intent.ACTION_VIEW, uri)) } catch (_: Exception) {}
+                }
+                return true // nie in der WebView öffnen
+            }
+
+            override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+                    view.evaluateJavascript(shimJs, null) // Notbehelf für sehr alte WebViews
+                }
+            }
+
+            override fun onPageFinished(view: WebView, url: String) {
+                insetsJs?.let { view.evaluateJavascript(it, null) }
+            }
+        }
+
+        webView.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(
+                view: WebView,
+                callback: ValueCallback<Array<Uri>>,
+                params: FileChooserParams,
+            ): Boolean {
+                fileCallback?.onReceiveValue(null)
+                fileCallback = callback
+                pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                return true
+            }
+        }
+
+        applyInsets(root)
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                webView.evaluateJavascript(
+                    "(function(){try{return !!(window.Ringbuch&&window.Ringbuch.onBack&&window.Ringbuch.onBack())}catch(e){return false}})()",
+                ) { handled -> if (handled != "true") finish() }
+            }
+        })
+
+        if (savedInstanceState == null) webView.loadUrl(START_URL) else webView.restoreState(savedInstanceState)
+    }
+
+    /** Systemleisten als CSS-Variablen (`--safe-top` usw., in CSS-Pixeln); Tastatur verkleinert die WebView. */
+    private fun applyInsets(root: FrameLayout) {
+        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+            val d = resources.displayMetrics.density
+            fun css(px: Int) = (px / d * 100).roundToInt() / 100.0
+            val bottom = if (ime > 0) 0 else bars.bottom
+            insetsJs = "(function(s){s.setProperty('--safe-top','${css(bars.top)}px');" +
+                "s.setProperty('--safe-bottom','${css(bottom)}px');" +
+                "s.setProperty('--safe-left','${css(bars.left)}px');" +
+                "s.setProperty('--safe-right','${css(bars.right)}px');})(document.documentElement.style)"
+            val lp = webView.layoutParams as FrameLayout.LayoutParams
+            if (lp.bottomMargin != ime) { lp.bottomMargin = ime; webView.layoutParams = lp }
+            webView.evaluateJavascript(insetsJs!!, null)
+            insets
+        }
+    }
+
+    private fun blobResponse(id: String): WebResourceResponse? {
+        val file: File = store.assetFile(id) ?: return null
+        val mime = when (file.extension) {
+            "png" -> "image/png"
+            "jpg", "jpeg" -> "image/jpeg"
+            "webp" -> "image/webp"
+            "gif" -> "image/gif"
+            else -> "application/octet-stream"
+        }
+        return WebResourceResponse(mime, null, file.inputStream())
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        webView.saveState(outState)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        webView.onResume()
+        webView.evaluateJavascript("window.Ringbuch&&window.Ringbuch.onResume&&window.Ringbuch.onResume()", null)
+    }
+
+    override fun onPause() {
+        webView.onPause()
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        bridge.shutdown()
+        webView.destroy()
+        super.onDestroy()
+    }
+
+    private companion object {
+        const val DOMAIN = "appassets.androidplatform.net"
+        const val ORIGIN = "https://$DOMAIN"
+        const val START_URL = "$ORIGIN/assets/web/ringbuch.html"
+    }
+}

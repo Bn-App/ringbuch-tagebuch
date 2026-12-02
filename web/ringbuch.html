@@ -17,7 +17,7 @@ html,body{height:100%;margin:0}
 body{background:var(--cover);color:var(--barink);font:15px/1.4 Nunito,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 #app{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr)}
-#bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:5px max(10px,env(safe-area-inset-right,0px)) 5px max(10px,env(safe-area-inset-left,0px));padding-top:calc(5px + env(safe-area-inset-top,0px));background:var(--bar);position:relative;z-index:5}
+#bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:5px max(10px,var(--safe-right,env(safe-area-inset-right,0px))) 5px max(10px,var(--safe-left,env(safe-area-inset-left,0px)));padding-top:calc(5px + var(--safe-top,env(safe-area-inset-top,0px)));background:var(--bar);position:relative;z-index:5}
 .grp{display:flex;align-items:center;gap:4px}
 #tools{flex:1;justify-content:center;flex-wrap:nowrap;gap:3px}
 .ib{height:34px;min-width:34px;padding:0 7px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--chip);font-weight:700;white-space:nowrap}
@@ -163,7 +163,7 @@ canvas.ink{position:absolute;inset:0;width:100%;height:100%;z-index:1}
 input[type=time]{font:inherit;font-size:16px;height:42px;padding:0 10px;border-radius:10px;border:1.5px solid #c9c2ae;background:#fff;color:#23324a}
 input[type=checkbox]{width:22px;height:22px;accent-color:#1d4450}
 .note{font-size:13px;color:var(--soft);margin-top:12px}
-#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#10262d;color:#fff;padding:10px 16px;border-radius:12px;z-index:30;font-weight:700;max-width:calc(100% - 32px)}
+#toast{position:fixed;left:50%;bottom:calc(24px + var(--safe-bottom,env(safe-area-inset-bottom,0px)));transform:translateX(-50%);background:#10262d;color:#fff;padding:10px 16px;border-radius:12px;z-index:30;font-weight:700;max-width:calc(100% - 32px)}
 @media (min-width:641px) and (max-width:820px){
 .ib{min-width:31px;padding:0 5px}
 #bar{gap:6px}
@@ -175,7 +175,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:#1d4450}
 .ib{height:40px;min-width:32px;padding:0 4px}
 #tools .sep{display:none}
 #tools{flex-wrap:wrap}
-#tools{position:fixed;left:0;right:0;bottom:0;background:var(--bar);padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));z-index:6;justify-content:center}
+#tools{position:fixed;left:0;right:0;bottom:0;background:var(--bar);padding:8px 10px calc(8px + var(--safe-bottom,env(safe-area-inset-bottom,0px)));z-index:6;justify-content:center}
 #app{padding-bottom:calc(var(--tb,104px))}
 #label{min-width:0;flex:1;padding:0 2px}
 #bar>.grp:first-child{flex:1}
