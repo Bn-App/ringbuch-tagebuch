@@ -1,6 +1,7 @@
 package de.ringbuch.notify
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -67,6 +68,7 @@ object MoodReminder {
         show(c, today)
     }
 
+    @SuppressLint("MissingPermission") // hasPermission() prüft POST_NOTIFICATIONS direkt davor
     private fun show(c: Context, today: String) {
         if (!hasPermission(c)) return
         val nm = c.getSystemService(NotificationManager::class.java)
