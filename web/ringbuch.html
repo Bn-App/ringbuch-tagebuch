@@ -136,6 +136,13 @@ canvas.ink{position:absolute;inset:0;width:100%;height:100%;z-index:1}
 .tx a.yt{display:inline-block;width:9em;vertical-align:top;white-space:normal;text-decoration:none;background:#fff;color:#1b1b1b;border-radius:.4em;overflow:hidden;box-shadow:0 calc(var(--u)*3) calc(var(--u)*8) rgba(0,0,0,.25);font-family:Nunito,system-ui,sans-serif;font-weight:700;line-height:1.2;margin:.1em 0}
 .tx a.yt img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#222}
 .tx a.yt span{padding:.3em .4em;font-size:.5em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.rm-wrap{position:fixed;inset:0;z-index:25;touch-action:none;-webkit-user-select:none;user-select:none}
+.rm-wrap .rm{position:absolute;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:var(--bar);color:#fff;display:flex;align-items:center;justify-content:center;font-size:30px;line-height:1;box-shadow:0 4px 14px rgba(0,0,0,.45);animation:rmpop .18s ease-out both;border:2px solid rgba(255,255,255,.25)}
+.rm-wrap .rm.hov{background:#2a6fdb;transform:scale(1.15)}
+.rm-wrap .rm svg{width:26px;height:26px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.rm-wrap .rm i{position:absolute;top:100%;margin-top:4px;font:700 12px/1 Nunito,system-ui,sans-serif;font-style:normal;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.8);white-space:nowrap}
+.rm-wrap .dot{position:absolute;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px rgba(0,0,0,.3)}
+@keyframes rmpop{from{transform:scale(.3);opacity:0}}
 .askdel{position:fixed;z-index:20;background:var(--paper);color:var(--ink);padding:8px 10px;border-radius:12px;display:flex;align-items:center;gap:8px;box-shadow:0 8px 24px rgba(0,0,0,.35);font-weight:700}
 .txmove{position:absolute;z-index:4;width:30px;height:30px;border-radius:50%;background:#2a6fdb;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.25);cursor:grab;touch-action:none}
 .tx:empty::before{content:"Schreib hier…";color:var(--soft);opacity:.6}
@@ -389,7 +396,7 @@ function decode(o) {
     strokes: Array.isArray(o.strokes) ? o.strokes.map(s => ({t: s.t, c: s.c, w: s.w, pts: String(s.p || '').split(',').filter(Boolean).map(Number), ...(s.wd ? {wd: s.wd} : {})})) : []};
 }
 function encode(d) {
-  return {stk: d.stk || [], mood: d.mood, updated: d.updated, refl: d.refl || {}, texts: d.texts.map(t => ({id: t.id, x: t.x, y: t.y, s: t.s, c: t.c, text: t.text, ...(t.wd ? {wd: t.wd} : {})})),
+  return {stk: d.stk || [], mood: d.mood, updated: d.updated, refl: d.refl || {}, texts: d.texts.map(t => ({id: t.id, x: t.x, y: t.y, s: t.s, c: t.c, text: t.text, ...(t.wd ? {wd: t.wd} : {}), ...(t.em ? {em: 1} : {})})),
     strokes: d.strokes.map(s => ({t: s.t, c: s.c, w: s.w, p: s.pts.join(','), ...(s.wd ? {wd: s.wd} : {})}))};
 }
 const isEmpty = d => !d.mood && !(d.stk || []).length && !Object.values(d.refl || {}).some(a => a && a.length) && !d.texts.some(t => t.text.trim()) && !d.strokes.length;
@@ -703,6 +710,7 @@ function textEl(k, t, live) {
   const e = document.createElement('div');
   e.className = 'tx'; e.dataset.id = t.id;
   e.style.cssText = `left:${t.x * u}px;top:${t.y * u}px;font-size:${t.s * u}px;line-height:${LS * u}px;color:${t.c};max-width:${(975 - t.x) * u}px`;
+  if (t.em) e.style.lineHeight = '1.15';
   const editing = live && tool === 'text' && !(t.text.trim() && !canDelete(k, t));
   if (editing) e.textContent = t.text; else fillText(e, t.text); // Links und YouTube-Karten nur außerhalb der Bearbeitung
   if (live && tool === 'text' && t.text.trim() && !canDelete(k, t)) {
@@ -737,8 +745,8 @@ function startMove(ev, e, k, t) {
   const [x0, y0] = toUnits(page, ev), ox = t.x, oy = t.y, maxY = k <= todayKey() ? reflTop() - LS : PHu() - LS;
   btn.onpointermove = m => {
     const [x, y] = toUnits(page, m);
-    t.x = Math.round(Math.min(Math.max(ox + x - x0, 100), 860));
-    t.y = Math.max(TOP, Math.min(maxY, TOP + Math.round((oy + y - y0 - TOP) / LS) * LS));
+    t.x = Math.round(Math.min(Math.max(ox + x - x0, t.em ? 20 : 100), 860));
+    t.y = t.em ? Math.round(Math.min(Math.max(oy + y - y0, 40), PHu() - 100)) : Math.max(TOP, Math.min(maxY, TOP + Math.round((oy + y - y0 - TOP) / LS) * LS));
     e.style.left = t.x * u + 'px'; e.style.top = t.y * u + 'px'; e.style.maxWidth = (975 - t.x) * u + 'px'; placeDel(e);
   };
   const up = () => { btn.onpointermove = btn.onpointerup = btn.onpointercancel = null; touch(k); };
@@ -769,9 +777,95 @@ function pushHist(k) { (hist[k] = hist[k] || []).push(JSON.stringify(encode(days
 
 /* ---------- Eingabe auf der Seite ---------- */
 function toUnits(el, ev) { const r = el.getBoundingClientRect(); return [(ev.clientX - r.left) / u, (ev.clientY - r.top) / u]; }
+/* ---------- Ringmenü (3 Sekunden drücken) ---------- */
+const RING_TOOLS = [{id: 'pen', n: 'Stift'}, {id: 'eraser', n: 'Radierer'}, {id: 'text', n: 'Text'}, {id: 'sticker', n: 'Sticker'}, {id: 'emoji', n: 'Smileys', ch: '😊'}];
+const RING_EMOJI = ['😊', '😂', '😍', '🥰', '😢', '😡', '😴', '👍', '❤️', '🎉', '⭐', '🔥'];
+let ringEl = null, ringSt = null, ringSwallowUntil = 0, ringBypass = false;
+const rid = () => Math.random().toString(36).slice(2, 9);
+function closeRing() { if (ringEl) { ringEl.remove(); ringEl = null; ringSt = null; } }
+function ringItems(kind) {
+  const items = kind === 'emoji' ? RING_EMOJI.map(c => ({id: 'e:' + c, ch: c})) : RING_TOOLS;
+  const R = items.length > 6 ? 128 : 96, n = items.length;
+  const cx = Math.min(Math.max(ringSt.cx, R + 50), innerWidth - R - 50), cy = Math.min(Math.max(ringSt.cy, R + 50), innerHeight - R - 60);
+  ringEl.innerHTML = '<div class="dot" style="left:' + ringSt.cx + 'px;top:' + ringSt.cy + 'px"></div>';
+  items.forEach((it, i) => {
+    const a = -Math.PI / 2 + i * 2 * Math.PI / n, b = document.createElement('button');
+    b.className = 'rm'; b.dataset.id = it.id; b.style.left = (cx + Math.cos(a) * R) + 'px'; b.style.top = (cy + Math.sin(a) * R) + 'px'; b.style.animationDelay = (i * 20) + 'ms';
+    const ic = !it.ch && document.querySelector('[data-tool="' + it.id + '"] svg');
+    b.innerHTML = (it.ch || (ic ? ic.outerHTML : '')) + (it.n ? '<i>' + it.n + '</i>' : '');
+    if (it.n) b.setAttribute('aria-label', it.n);
+    ringEl.appendChild(b);
+  });
+}
+function openRing(k, x, y, cx, cy) {
+  if (!canEdit(k)) { lockToast(k); return; }
+  closeRing(); hideDel();
+  ringSt = {k, x, y, cx, cy};
+  ringEl = document.createElement('div'); ringEl.className = 'rm-wrap';
+  document.body.appendChild(ringEl);
+  ringItems('main');
+  try { navigator.vibrate && navigator.vibrate(25); } catch (e) {}
+  ringEl.addEventListener('click', ev => { const b = ev.target.closest('.rm'); if (b) ringChoose(b.dataset.id); else closeRing(); });
+}
+function ringChoose(id) {
+  if (!ringSt) return;
+  const {k, x, y} = ringSt;
+  if (id === 'emoji') { ringItems('emoji'); return; }
+  closeRing();
+  if (id.startsWith('e:')) { addEmojiAt(k, x, y, id.slice(2)); return; }
+  ringBypass = true; try { document.querySelector('[data-tool="' + id + '"]').click(); } finally { ringBypass = false; } // wie ein Tipp auf die Werkzeugleiste
+  if (id === 'text') addTextAt(k, x, y);
+  else if (id === 'sticker') {
+    if ((ensure(k).stk || []).length >= 8) { toast('Höchstens 8 Sticker pro Seite'); return; }
+    cropTarget = {k, x: Math.round(x), y: Math.round(y)}; $('#cvFile').click();
+  }
+}
+function addTextAt(k, x, y) {
+  const pageEl = document.querySelector('.page[data-k="' + k + '"]'); if (!pageEl) return;
+  const d = days[k] || (days[k] = blank()); pushHist(k);
+  const ty = Math.max(TOP, Math.min(k <= todayKey() ? reflTop() - LS : PHu() - LS, TOP + Math.floor((y - TOP) / LS) * LS));
+  const t = {id: rid(), x: Math.round(Math.min(Math.max(x - 10, 100), 860)), y: ty, s: TEXT_S[size], c: color, text: '', ...writtenOn(k)};
+  d.texts.push(t); pageEl.querySelector('.hint')?.remove();
+  const e = textEl(k, t, true); pageEl.querySelector('.texts').appendChild(e); e.focus();
+}
+function addEmojiAt(k, x, y, ch) {
+  const d = days[k] || (days[k] = blank()); pushHist(k);
+  d.texts.push({id: rid(), x: Math.round(Math.min(Math.max(x - 45, 20), 860)), y: Math.round(Math.min(Math.max(y - 55, 40), PHu() - 100)), s: 90, c: color, text: ch, em: 1, ...writtenOn(k)});
+  touch(k); render();
+}
+// Loslassen nach dem langen Druck: über einem Symbol = auswählen; sonst bleibt das Menü zum Antippen offen
+document.addEventListener('pointermove', ev => {
+  if (!ringEl) return;
+  const h = document.elementFromPoint(ev.clientX, ev.clientY), b = h && h.closest('.rm');
+  ringEl.querySelectorAll('.rm.hov').forEach(x => { if (x !== b) x.classList.remove('hov'); }); if (b) b.classList.add('hov');
+}, true);
+document.addEventListener('pointerup', ev => {
+  if (!ringEl) return;
+  if (ringSt && !ringSt.up) {
+    ringSt.up = true; ringSwallowUntil = Date.now() + 500; // das Klick-Ereignis nach dem langen Druck verwerfen
+    const h = document.elementFromPoint(ev.clientX, ev.clientY), b = h && h.closest('.rm');
+    if (b) ringChoose(b.dataset.id);
+  }
+}, true);
+document.addEventListener('click', ev => { if (!ringBypass && Date.now() < ringSwallowUntil && !ev.target.closest('.rm-wrap')) { ev.stopPropagation(); ev.preventDefault(); } }, true);
 function wirePage(el, k) {
   const cv = el.querySelector('canvas');
   let st = null, ctx = null, erasing = false;
+  /* 3 Sekunden Finger halten, ohne zu wischen: Ringmenü um den Finger */
+  let lp = null;
+  const lpCancel = () => { if (lp) { clearTimeout(lp.t); lp = null; } };
+  el.addEventListener('contextmenu', ev => ev.preventDefault());
+  el.addEventListener('pointerdown', ev => {
+    lpCancel();
+    if (ev.pointerType === 'pen' || ev.target.closest('.mood,.corner,.txdel,.txmove,.tx,.sticker,.sh,.sx,.blank,.hint,button,a')) return;
+    const [x, y] = toUnits(el, ev);
+    lp = {id: ev.pointerId, cx: ev.clientX, cy: ev.clientY, t: setTimeout(() => {
+      lp = null; st = null; erasing = false; paint(cv, days[k] || blank()); // angefangenen Punkt verwerfen
+      openRing(k, x, y, ev.clientX, ev.clientY);
+    }, 3000)};
+  });
+  el.addEventListener('pointermove', ev => { if (lp && ev.pointerId === lp.id && Math.hypot(ev.clientX - lp.cx, ev.clientY - lp.cy) > 14) lpCancel(); });
+  el.addEventListener('pointerup', lpCancel); el.addEventListener('pointercancel', lpCancel);
   el.addEventListener('pointerdown', ev => {
     active = k;
     if (ev.target.closest('.mood,.corner,.txdel,.tx,.blank')) return;
@@ -1620,7 +1714,8 @@ window.Ringbuch.lock = () => { // von der App nach mehr als 60 s im Hintergrund:
   if (!$('#pinVeil').hidden) endPin(null);
   if (!closed) closeBook();
 };
-window.Ringbuch.onBack = () => { // true = Seite hat die Zurück-Taste selbst behandelt
+window.Ringbuch.onBack = () => {
+  if (ringEl) { closeRing(); return true; } // true = Seite hat die Zurück-Taste selbst behandelt
   if (!$('#pinVeil').hidden) { $('#pinCancel').click(); return true; }
   if (!$('#cropVeil').hidden) { $('#cropCancel').click(); return true; }
   if (!$('#edVeil').hidden) { $('#edDone').click(); return true; }
