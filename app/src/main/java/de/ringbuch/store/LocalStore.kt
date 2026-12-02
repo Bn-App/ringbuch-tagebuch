@@ -60,6 +60,31 @@ class LocalStore(private val root: File) {
         if (id.matches(ASSET_ID)) File(assetDir, id).delete()
     }
 
+    // ---- Sicherung ----
+
+    /** Alle Dokumente als (Pfad ohne ".json", Inhalt), Pfad mit "/" getrennt. */
+    fun allDocs(): List<Pair<String, String>> {
+        if (!dbDir.isDirectory) return emptyList()
+        return dbDir.walkTopDown().filter { it.isFile && it.name.endsWith(DOC_EXT) }
+            .map { it.relativeTo(dbDir).invariantSeparatorsPath.removeSuffix(DOC_EXT) to it.readText(Charsets.UTF_8) }
+            .sortedBy { it.first }.toList()
+    }
+
+    /** Alle Bilder als (id, Bytes). */
+    fun allAssets(): List<Pair<String, ByteArray>> =
+        (assetDir.listFiles { f -> f.isFile && f.name.matches(ASSET_ID) } ?: emptyArray())
+            .sortedBy { it.name }.map { it.name to it.readBytes() }
+
+    /** Ersetzt den gesamten Inhalt durch die Sicherung (erst schreiben, dann Übriges löschen). */
+    fun replaceAll(docs: List<Pair<String, String>>, assets: List<Pair<String, ByteArray>>) {
+        docs.forEach { (path, json) -> writeDoc(path, json) }
+        assets.forEach { (id, bytes) -> require(id.matches(ASSET_ID)) { "Ungültige Bild-id" }; writeAtomic(File(assetDir, id), bytes) }
+        val keepDocs = docs.map { it.first }.toSet()
+        allDocs().forEach { (path, _) -> if (path !in keepDocs) deleteDoc(path) }
+        val keepAssets = assets.map { it.first }.toSet()
+        allAssets().forEach { (id, _) -> if (id !in keepAssets) deleteAsset(id) }
+    }
+
     // ---- intern ----
 
     private fun docFile(path: String): File {
