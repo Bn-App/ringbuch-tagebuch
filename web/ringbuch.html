@@ -520,6 +520,7 @@ let closed = true, solo = !!lsGet('solo'), wide = true, zoom = false;
 let tool = 'hand', color = COLORS[0], size = 1, penSeen = false, active = cur, busy = false;
 const hist = {};
 let snoozeUntil = 0, promptedFor = null;
+let fold = null; // Android-App meldet die Faltkante: {state, orientation, x, y, width, height} in CSS-Pixeln des Fensters, sonst null
 
 function visibleKeys() {
   if (!spread) return [cur];
@@ -535,7 +536,14 @@ function spreadAspect(W, H, m) {
   return Math.floor(Math.min(H - 2 * m, w * MAX_ASP)) / w;
 }
 function layout() {
-  const W = desk.clientWidth, H = desk.clientHeight;
+  const W = desk.clientWidth;
+  let H = desk.clientHeight;
+  // Faltkante (Galaxy Fold): senkrecht = Mitte der Doppelseite; waagerecht und halb offen (Tischmodus) = Seite nur oberhalb der Kante
+  const dr = desk.getBoundingClientRect();
+  const foldV = !!(fold && fold.orientation === 'vertical');
+  const foldCx = foldV ? Math.min(Math.max(fold.x + fold.width / 2 - dr.left, W * 0.25), W * 0.75) : W / 2;
+  if (fold && fold.orientation === 'horizontal' && fold.state === 'half') H = Math.max(200, Math.min(H, fold.y - dr.top));
+  const Wsp = 2 * Math.min(foldCx, W - foldCx); // Breite, die sich symmetrisch um die Kante nutzen lässt
   wide = W >= 600 && W > H * 0.82;
   spread = wide && !(solo && !closed);
   zoom = wide && solo && !closed;
@@ -547,17 +555,18 @@ function layout() {
     pageW = Math.min(W - 2 * m - gutter * 2, 1000);
   } else if (spread) {
     gutter = Math.max(26, Math.min(56, W * 0.045));
-    pageW = Math.min((W - gutter - 2 * m) / 2, (H - 2 * m) / 1.2);
+    if (foldV && fold.width > gutter) gutter = fold.width; // sichtbarer Scharnierbereich
+    pageW = Math.min((Wsp - gutter - 2 * m) / 2, (H - 2 * m) / 1.2);
   } else {
     gutter = Math.max(14, W * 0.04);
     pageW = Math.min(W - 2 * m - gutter, (H - 2 * m) / 1.2);
   }
   // Einzelseite (Zoom) bekommt dasselbe Seitenverhältnis wie die Doppelseite: gleiche Höhe in Einheiten, Sticker bleiben an ihrer Stelle.
-  pageW = Math.floor(pageW); pageH = Math.floor(zoom ? pageW * spreadAspect(W, H, m) : Math.min(H - 2 * m, pageW * MAX_ASP)); u = pageW / 1000;
+  pageW = Math.floor(pageW); pageH = Math.floor(zoom ? pageW * spreadAspect(Wsp, H, m) : Math.min(H - 2 * m, pageW * MAX_ASP)); u = pageW / 1000;
   const bw = spread ? pageW * 2 + gutter : pageW + gutter;
   book.style.width = bw + 'px'; book.style.height = pageH + 'px';
-  // Falz exakt in der Bildschirmmitte
-  book.style.left = (spread ? Math.round(W / 2 - pageW - gutter / 2) : Math.round((W - bw) / 2)) + 'px';
+  // Falz genau auf der Faltkante (ohne Knick: Bildschirmmitte)
+  book.style.left = (spread ? Math.round(foldCx - pageW - gutter / 2) : Math.round((W - bw) / 2)) + 'px';
   book.style.top = (zoom ? Math.round(m) : Math.round((H - pageH) / 2)) + 'px';
   if (zoom) book.style.height = (pageH + m) + 'px';
 }
@@ -1722,6 +1731,7 @@ function syncReminder(ask) {
     .then(r => { if (settings.remindOn && r && r.granted === false) toast('Benachrichtigungen sind für Ringbuch ausgeschaltet. Erlaube sie in den Android-Einstellungen.'); })
     .catch(() => {});
 }
+window.Ringbuch.onFold = info => { fold = info || null; relayout(true); }; // Faltkante: Ringe genau auf die Kante, Einzelseite ohne Knick
 window.Ringbuch.openDay = k => { // aus der Benachrichtigung: Tag öffnen (bei aktiver PIN mit Abfrage)
   if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || k > todayKey()) return;
   if (closed) { cur = k; openBook(); } else jump(k);
