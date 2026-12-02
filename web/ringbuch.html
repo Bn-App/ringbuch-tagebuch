@@ -793,10 +793,10 @@ function pushHist(k) { (hist[k] = hist[k] || []).push(JSON.stringify(encode(days
 
 /* ---------- Eingabe auf der Seite ---------- */
 function toUnits(el, ev) { const r = el.getBoundingClientRect(); return [(ev.clientX - r.left) / u, (ev.clientY - r.top) / u]; }
-/* ---------- Ringmenü (dreimal schnell tippen) ---------- */
+/* ---------- Ringmenü (1 s halten oder dreimal schnell tippen) ---------- */
 const RING_TOOLS = [{id: 'pen', n: 'Stift'}, {id: 'eraser', n: 'Radierer'}, {id: 'text', n: 'Text'}, {id: 'sticker', n: 'Sticker'}, {id: 'emoji', n: 'Smileys', ch: '😊'}];
 const RING_EMOJI = ['😊', '😂', '😍', '🥰', '😢', '😡', '😴', '👍', '❤️', '🎉', '⭐', '🔥'];
-let ringEl = null, ringSt = null, ringSwallowUntil = 0, ringBypass = false;
+let ringEl = null, ringSt = null, ringSwallowUntil = 0, ringBypass = false, ringOpenedAt = 0;
 const rid = () => Math.random().toString(36).slice(2, 9);
 function closeRing() { if (ringEl) { ringEl.remove(); ringEl = null; ringSt = null; } }
 function ringItems(kind) {
@@ -816,12 +816,12 @@ function ringItems(kind) {
 function openRing(k, x, y, cx, cy) {
   if (!canEdit(k)) { lockToast(k); return; }
   closeRing(); hideDel();
-  ringSt = {k, x, y, cx, cy};
+  ringSt = {k, x, y, cx, cy}; ringOpenedAt = Date.now();
   ringEl = document.createElement('div'); ringEl.className = 'rm-wrap';
   document.body.appendChild(ringEl);
   ringItems('main');
   try { navigator.vibrate && navigator.vibrate(25); } catch (e) {}
-  ringEl.addEventListener('click', ev => { const b = ev.target.closest('.rm'); if (b) ringChoose(b.dataset.id); else closeRing(); });
+  ringEl.addEventListener('click', ev => { if (Date.now() - ringOpenedAt < 600) return; /* Klick vom Loslassen nach dem Öffnen */ const b = ev.target.closest('.rm'); if (b) ringChoose(b.dataset.id); else closeRing(); });
 }
 function ringChoose(id) {
   if (!ringSt) return;
@@ -867,26 +867,34 @@ document.addEventListener('click', ev => { if (!ringBypass && Date.now() < ringS
 function wirePage(el, k) {
   const cv = el.querySelector('canvas');
   let st = null, ctx = null, erasing = false;
-  /* Dreimal schnell tippen (Finger): Ringmenü an dieser Stelle */
-  let tap = null; // {n, x, y, t, len, down, moved}
+  /* Ringmenü an dieser Stelle: 1 Sekunde mit dem Finger halten oder dreimal schnell tippen */
+  let tap = null, hold = null; // tap: {n, x, y, t, len, down, id}
+  const holdCancel = () => { if (hold) { clearTimeout(hold); hold = null; } };
+  const openAt = (len, ev, up) => {
+    const [x, y] = toUnits(el, ev), cx = ev.clientX, cy = ev.clientY;
+    st = null; erasing = false; ctx = null;
+    const h = hist[k]; // Punkte/Textfelder, die das Tippen oder Halten angelegt hat, zurücknehmen
+    if (h && h.length > len) { days[k] = decode(JSON.parse(h[len])); h.length = len; touch(k); render(); }
+    openRing(k, x, y, cx, cy); if (up && ringSt) ringSt.up = true;
+  };
   el.addEventListener('contextmenu', ev => ev.preventDefault()); el.addEventListener('selectstart', ev => { if (!ev.target.closest || !ev.target.closest('.tx')) ev.preventDefault(); });
   el.addEventListener('pointerdown', ev => {
     const tx = ev.target.closest && ev.target.closest('.tx');
     if (ev.pointerType === 'pen' || ev.target.closest('.mood,.corner,.txdel,.txmove,.sticker,.sh,.sx,.blank,.hint,button,a') || (tx && tx.textContent.trim())) { tap = null; return; }
     const now = Date.now();
     if (!tap || now - tap.t > 700 || Math.hypot(ev.clientX - tap.x, ev.clientY - tap.y) > 40) tap = {n: 0, len: (hist[k] || []).length};
-    tap.n++; tap.t = now; tap.x = ev.clientX; tap.y = ev.clientY; tap.down = now; tap.moved = false; tap.id = ev.pointerId;
+    tap.n++; tap.t = now; tap.x = ev.clientX; tap.y = ev.clientY; tap.down = now; tap.id = ev.pointerId;
+    holdCancel(); const t1 = tap, pe = {clientX: ev.clientX, clientY: ev.clientY};
+    hold = setTimeout(() => { hold = null; if (tap === t1) { tap = null; openAt(t1.len, pe, false); } }, 1000);
   });
-  el.addEventListener('pointermove', ev => { if (tap && ev.pointerId === tap.id && Math.hypot(ev.clientX - tap.x, ev.clientY - tap.y) > 14) tap = null; });
+  el.addEventListener('pointermove', ev => { if (tap && ev.pointerId === tap.id && Math.hypot(ev.clientX - tap.x, ev.clientY - tap.y) > 14) { tap = null; holdCancel(); } });
   el.addEventListener('pointerup', ev => {
+    holdCancel();
     if (!tap || ev.pointerId !== tap.id) return;
     if (Date.now() - tap.down > 400) { tap = null; return; }
     tap.t = Date.now();
     if (tap.n < 3) return;
-    const t0 = tap, [x, y] = toUnits(el, ev); tap = null;
-    const h = hist[k]; // die drei Tipper haben Punkte/Textfelder angelegt: Stand vor dem ersten Tippen wiederherstellen
-    if (h && h.length > t0.len) { days[k] = decode(JSON.parse(h[t0.len])); h.length = t0.len; touch(k); render(); }
-    openRing(k, x, y, ev.clientX, ev.clientY);
+    const t0 = tap; tap = null; openAt(t0.len, ev, true);
   });
   el.addEventListener('pointerdown', ev => {
     active = k;
