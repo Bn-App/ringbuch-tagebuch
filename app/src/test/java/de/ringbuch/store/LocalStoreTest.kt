@@ -84,4 +84,15 @@ class LocalStoreTest {
 
     private fun assertTrue(b: Boolean) = org.junit.Assert.assertTrue(b)
     private fun fail(m: String) = org.junit.Assert.fail(m)
+
+    @Test fun sicherungAllesErsetzen() {
+        store.writeDoc("a/b/c", "1"); store.writeDoc("alt", "2")
+        val oldAsset = store.putAsset(byteArrayOf(9), "png")
+        val keepId = "0a0a0a0a-0a0a-0a0a-0a0a-0a0a0a0a0a0a.png"
+        store.replaceAll(listOf("a/b/c" to "neu", "x" to "3"), listOf(keepId to byteArrayOf(1, 2)))
+        assertEquals(listOf("a/b/c" to "neu", "x" to "3"), store.allDocs())
+        assertEquals(listOf(keepId), store.allAssets().map { it.first })
+        assertNull(store.assetFile(oldAsset))
+        assertArrayEquals(byteArrayOf(1, 2), store.allAssets()[0].second)
+    }
 }

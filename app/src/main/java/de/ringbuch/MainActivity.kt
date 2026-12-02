@@ -33,6 +33,9 @@ import de.ringbuch.fold.FoldJson
 import de.ringbuch.lock.BiometricLock
 import de.ringbuch.lock.LockPolicy
 import de.ringbuch.notify.MoodReminder
+import de.ringbuch.drive.DriveAuth
+import de.ringbuch.drive.DriveBackup
+import de.ringbuch.drive.DriveBackupWorker
 import org.json.JSONObject
 import de.ringbuch.store.LocalStore
 import de.ringbuch.update.AppUpdater
@@ -71,6 +74,13 @@ class MainActivity : AppCompatActivity() {
             pendingPermission = null
         }
 
+    private var pendingDrive: ((String?) -> Unit)? = null
+    private val driveConsent =
+        registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { res ->
+            val cb = pendingDrive; pendingDrive = null
+            val token = runCatching { DriveAuth.resultFromIntent(this, res.data).accessToken }.getOrNull()
+            cb?.invoke(token)
+        }
     private val pickMedia =
         registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
             fileCallback?.onReceiveValue(uri?.let { arrayOf(it) })
@@ -86,6 +96,7 @@ class MainActivity : AppCompatActivity() {
         lockEnabled = prefs.getBoolean(PREF_LOCK, false)
         if (savedInstanceState == null) pendingOpenDay = intent?.getStringExtra(EXTRA_OPEN_DAY)
         applySecure()
+        if (DriveBackup(applicationContext, store).enabled) DriveBackupWorker.schedule(applicationContext, true)
         biometric = BiometricLock(this)
         shimJs = assets.open("shim.js").bufferedReader(Charsets.UTF_8).use { it.readText() }
 
@@ -106,7 +117,18 @@ class MainActivity : AppCompatActivity() {
         root.addView(cover, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
 
-        bridge = NativeBridge(webView, store, AppUpdater(applicationContext), object : NativeBridge.Host {
+        bridge = NativeBridge(webView, store, AppUpdater(applicationContext), DriveBackup(applicationContext, store), applicationContext, object : NativeBridge.Host {
+            override fun driveAuthorize(onResult: (String?) -> Unit) {
+                lifecycleScope.launch {
+                    try {
+                        val r = DriveAuth.authorize(this@MainActivity)
+                        if (!r.hasResolution()) { onResult(r.accessToken); return@launch }
+                        skipLockOnce = true
+                        pendingDrive = onResult
+                        driveConsent.launch(androidx.activity.result.IntentSenderRequest.Builder(r.pendingIntent!!.intentSender).build())
+                    } catch (e: Exception) { onResult(null) }
+                }
+            }
             override fun unlock(onResult: (String) -> Unit) { runOnUiThread { biometric.prompt(onResult) } }
             override fun setReminder(enabled: Boolean, hour: Int, minute: Int, ask: Boolean, onResult: (Boolean) -> Unit) {
                 runOnUiThread {

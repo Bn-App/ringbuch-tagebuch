@@ -4,6 +4,9 @@ import android.util.Base64
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import de.ringbuch.BuildConfig
+import de.ringbuch.drive.DriveAuth
+import de.ringbuch.drive.DriveBackup
+import de.ringbuch.drive.DriveBackupWorker
 import de.ringbuch.store.LocalStore
 import de.ringbuch.update.AppUpdater
 import de.ringbuch.update.UpdateInfo
@@ -24,6 +27,8 @@ class NativeBridge(
     private val webView: WebView,
     private val store: LocalStore,
     private val updater: AppUpdater,
+    private val drive: DriveBackup,
+    private val appContext: android.content.Context,
     private val host: Host,
 ) {
     /** Funktionen, die nur die Activity kann (Fingerabdruck, Fenster-Flags). */
@@ -31,6 +36,8 @@ class NativeBridge(
         fun unlock(onResult: (String) -> Unit)
         fun setLock(enabled: Boolean)
         /** Erinnerung planen; [onResult] = Benachrichtigungen erlaubt? */
+        /** Google-Freigabe für Drive (zeigt bei Bedarf die Kontoauswahl); null = abgebrochen/fehlgeschlagen. */
+        fun driveAuthorize(onResult: (String?) -> Unit)
         fun setReminder(enabled: Boolean, hour: Int, minute: Int, ask: Boolean, onResult: (Boolean) -> Unit)
     }
 
@@ -52,6 +59,7 @@ class NativeBridge(
             }
             return
         }
+        if (method.startsWith("drive")) { driveCall(id, method); return }
         if (method == "ytTitle") { // Titel für YouTube-Karten (Netzwerk, getrennt von den Speicherzugriffen)
             scope.launch {
                 val title = runCatching { YoutubeTitle.fetch(JSONObject(argsJson).getString("url")) }.getOrNull()
@@ -106,6 +114,30 @@ class NativeBridge(
         "setLock" -> { host.setLock(a.optBoolean("enabled", false)); "true" }
         "assets.delete" -> { store.deleteAsset(a.getString("id")); "true" }
         else -> throw IllegalArgumentException("Unbekannte Methode: $method")
+    }
+
+    private fun driveCall(id: String, method: String) {
+        fun fail(e: Exception) = resolve(id, true, drive.status(mapOf("error" to (e.message ?: e.javaClass.simpleName))))
+        when (method) {
+            "driveStatus" -> resolve(id, true, drive.status())
+            "driveDisconnect" -> { drive.disconnect(); DriveBackupWorker.schedule(appContext, false); resolve(id, true, drive.status()) }
+            "driveConnect" -> host.driveAuthorize { token ->
+                if (token == null) { resolve(id, true, drive.status(mapOf("error" to "Anmeldung abgebrochen"))); return@driveAuthorize }
+                scope.launch {
+                    try { drive.enabled = true; drive.backup(token); DriveBackupWorker.schedule(appContext, true); resolve(id, true, drive.status()) }
+                    catch (e: Exception) { fail(e) }
+                }
+            }
+            "driveBackupNow", "driveRestore" -> scope.launch {
+                try {
+                    val token = drive.silentToken()
+                    if (token == null) { resolve(id, true, drive.status()); return@launch }
+                    if (method == "driveBackupNow") { drive.backup(token); resolve(id, true, drive.status()) }
+                    else resolve(id, true, drive.status(mapOf("restored" to drive.restore(token))))
+                } catch (e: Exception) { fail(e) }
+            }
+            else -> resolve(id, false, JSONObject.quote("Unbekannte Methode: $method"))
+        }
     }
 
     private suspend fun checkForUpdate(): String = when (val r = updater.check()) {

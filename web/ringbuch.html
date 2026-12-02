@@ -247,7 +247,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:#1d4450}
     <div class="field"><label>PIN zum Öffnen</label><span class="row" style="gap:6px"><span class="small" id="pinState"></span><button class="btn sm" id="pinSet">Festlegen</button><button class="btn sm" id="pinOff" hidden>Entfernen</button></span></div>
     <div class="field" id="bioRow"><label>Fingerabdruck</label><span class="row" style="gap:6px"><span class="small" id="bioState"></span><button class="btn sm" id="bioSet">Einrichten</button></span></div>
     <div class="field"><label for="driveOn">Google-Drive-Sicherung</label><input type="checkbox" id="driveOn"></div>
-    <div class="row" style="justify-content:space-between;align-items:center;padding:8px 0"><span class="small" id="driveState"></span><button class="btn sm" id="driveNow">Jetzt sichern</button></div>
+    <div class="row" style="justify-content:space-between;align-items:center;padding:8px 0"><span class="small" id="driveState"></span><span><button class="btn sm" id="driveRestore" hidden>Wiederherstellen</button> <button class="btn sm" id="driveNow">Jetzt sichern</button></span></div>
     <div class="field" id="updRow" hidden><label>App-Version <span class="small" id="updVer"></span></label><button class="btn sm" id="updBtn">Nach Updates suchen</button></div>
     <p class="note" id="updNote" style="white-space:pre-line" hidden></p>
     <p class="note" id="storeNote"></p>
@@ -506,7 +506,7 @@ async function initCloud() {
 }
 function updateStoreNote() {
   $('#storeNote').textContent = window.RingbuchNative
-    ? 'Deine Einträge werden nur auf diesem Handy gespeichert, nicht in der Cloud. Die Sicherung in Google Drive kommt noch.'
+    ? 'Deine Einträge werden nur auf diesem Handy gespeichert, nicht in der Cloud. Optional sicherst du sie in deinem eigenen Google Drive (Einstellungen).'
     : cloud ? 'Deine Einträge werden privat in deinem Claude-Konto gespeichert und sind auf allen Geräten da.' : 'Deine Einträge werden nur in diesem Browser gespeichert.';
 }
 
@@ -1640,7 +1640,30 @@ $('#cropOk').onclick = async () => {
 
 /* ---------- Google Drive ---------- */
 const DRIVE = 'Google Drive';
-let driveBusy = false;
+let driveBusy = false, driveNative = null; // driveNative: Zustand der App-Sicherung {enabled,last,needsConnect}
+const nat = (m, a) => window.__ringbuchCall(m, a || {});
+function syncDrive(msg) {
+  $('#driveOn').checked = window.RingbuchNative ? !!(driveNative && driveNative.enabled) : !!settings.drive.on;
+  $('#driveRestore').hidden = !window.RingbuchNative || !(driveNative && driveNative.enabled);
+  const l = window.RingbuchNative ? (driveNative && driveNative.last ? new Date(driveNative.last) : null) : (settings.drive.last ? dateOf(settings.drive.last) : null);
+  const on = window.RingbuchNative ? !!(driveNative && driveNative.enabled) : settings.drive.on;
+  $('#driveState').textContent = msg || (driveNative && driveNative.needsConnect ? 'Bitte Google-Konto neu verbinden (Schalter aus und wieder an).'
+    : l ? 'Zuletzt gesichert: ' + l.toLocaleDateString('de-DE') + (window.RingbuchNative ? ', ' + l.toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit'}) : '')
+    : on ? 'Noch keine Sicherung' : 'Nicht verbunden');
+  $('#driveNow').hidden = !on;
+}
+async function driveNativeCall(m, msg) {
+  if (driveBusy) return; driveBusy = true; syncDrive(msg);
+  try {
+    driveNative = await nat(m);
+    if (driveNative.error) { syncDrive('Fehlgeschlagen: ' + driveNative.error); driveBusy = false; return; }
+    if (m === 'driveRestore' && driveNative.restored !== undefined) { toast('Wiederhergestellt'); setTimeout(() => location.reload(), 600); return; }
+    if (m !== 'driveStatus' && !driveNative.needsConnect) toast(m === 'driveDisconnect' ? 'Google Drive getrennt' : 'In Google Drive gesichert');
+    syncDrive();
+  } catch (e) { syncDrive('Fehlgeschlagen.'); }
+  driveBusy = false;
+}
+const idOf = r => { const p = r && (r.payload || r.structuredContent) || {}; return p.id || (p.file && p.file.id) || p.fileId || null; };
 function driveMsg(e) {
   const c = e && e.code;
   return c === 'needs_reauth' ? 'Google Drive neu verbinden: claude.ai, Einstellungen, Konnektoren.'
@@ -1651,13 +1674,8 @@ function driveMsg(e) {
     : c === 'server_unavailable' ? 'Google Drive antwortet gerade nicht. Später nochmal.'
     : 'Sicherung fehlgeschlagen' + (e && e.message ? ': ' + String(e.message).slice(0, 120) : '.');
 }
-function syncDrive(msg) {
-  $('#driveOn').checked = !!settings.drive.on;
-  const l = settings.drive.last;
-  $('#driveState').textContent = msg || (l ? 'Zuletzt gesichert: ' + dateOf(l).toLocaleDateString('de-DE') : 'Noch keine Sicherung');
-}
-const idOf = r => { const p = r && (r.payload || r.structuredContent) || {}; return p.id || (p.file && p.file.id) || p.fileId || null; };
 async function driveBackup(manual) {
+  if (window.RingbuchNative) return driveNativeCall('driveBackupNow', 'Sichere …');
   if (driveBusy) return; driveBusy = true; syncDrive('Sichere …');
   try {
     const mcp = window.claude && window.claude.use ? await window.claude.use('mcp') : null;
@@ -1684,9 +1702,19 @@ async function driveBackup(manual) {
   }
   driveBusy = false;
 }
-$('#driveOn').onchange = () => { settings.drive.on = $('#driveOn').checked; saveSettings(); if (settings.drive.on && settings.drive.last !== todayKey()) driveBackup(true); else syncDrive(); };
+$('#driveOn').onchange = () => {
+  if (window.RingbuchNative) { driveNativeCall($('#driveOn').checked ? 'driveConnect' : 'driveDisconnect', $('#driveOn').checked ? 'Verbinde …' : undefined); return; }
+  settings.drive.on = $('#driveOn').checked; saveSettings(); if (settings.drive.on && settings.drive.last !== todayKey()) driveBackup(true); else syncDrive();
+};
 $('#driveNow').onclick = () => driveBackup(true);
-function autoDrive() { if (settings.drive.on && settings.drive.last !== todayKey()) driveBackup(false); }
+let restoreArm = 0;
+$('#driveRestore').onclick = () => { // zweimal tippen statt confirm() (WebView zeigt keinen Dialog)
+  const b = $('#driveRestore');
+  if (Date.now() > restoreArm) { restoreArm = Date.now() + 5000; b.textContent = 'Ersetzt alles hier – nochmal tippen'; setTimeout(() => { b.textContent = 'Wiederherstellen'; }, 5000); return; }
+  restoreArm = 0; b.textContent = 'Wiederherstellen'; driveNativeCall('driveRestore', 'Stelle wieder her …');
+};
+function autoDrive() { if (!window.RingbuchNative && settings.drive.on && settings.drive.last !== todayKey()) driveBackup(false); }
+if (window.RingbuchNative && window.__ringbuchCall) nat('driveStatus').then(r => { driveNative = r; syncDrive(); }).catch(() => {});
 
 $('#setBtn').onclick = () => {
   $('#remOn').checked = !!settings.remindOn; $('#remTime').value = settings.remind || '20:00';
