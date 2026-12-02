@@ -132,6 +132,11 @@ canvas.ink{position:absolute;inset:0;width:100%;height:100%;z-index:1}
 .tx{position:absolute;font-family:Caveat,cursive;font-weight:500;white-space:pre-wrap;overflow-wrap:anywhere;outline:none;pointer-events:auto;border-radius:4px;padding:0 calc(var(--u)*6);min-width:calc(var(--u)*80)}
 .edit .tx{cursor:text}
 .edit .tx:focus{background:rgba(42,111,219,.07);box-shadow:0 0 0 1.5px rgba(42,111,219,.55)}
+.tx a{color:inherit;text-decoration:underline;text-underline-offset:.12em}
+.tx a.yt{display:inline-block;width:9em;vertical-align:top;white-space:normal;text-decoration:none;background:#fff;color:#1b1b1b;border-radius:.4em;overflow:hidden;box-shadow:0 calc(var(--u)*3) calc(var(--u)*8) rgba(0,0,0,.25);font-family:Nunito,system-ui,sans-serif;font-weight:700;line-height:1.2;margin:.1em 0}
+.tx a.yt img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#222}
+.tx a.yt span{padding:.3em .4em;font-size:.5em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.txmove{position:absolute;z-index:4;width:30px;height:30px;border-radius:50%;background:#2a6fdb;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.25);cursor:grab;touch-action:none}
 .tx:empty::before{content:"Schreib hier…";color:var(--soft);opacity:.6}
 .txdel{position:absolute;z-index:4;width:30px;height:30px;border-radius:50%;background:#d0453b;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.25)}
 .hint{position:absolute;left:12%;right:12%;top:46%;text-align:center;font:500 calc(var(--u)*44)/1.25 Caveat,cursive;color:var(--soft);opacity:.75;pointer-events:none}
@@ -647,13 +652,60 @@ function reflEl(k, d, live) {
   });
   return r;
 }
+/* ---------- Links und YouTube-Karten im Text ---------- */
+const URL_RE = /https?:\/\/[^\s<>"']+/g;
+function ytId(u) {
+  try {
+    const x = new URL(u), h = x.hostname.replace(/^(www|m)\./, '');
+    if (h === 'youtu.be') return x.pathname.slice(1).split('/')[0] || null;
+    if (h === 'youtube.com') {
+      if (x.pathname === '/watch') return x.searchParams.get('v');
+      const m = x.pathname.match(/^\/(shorts|embed|live)\/([\w-]{6,})/); return m ? m[2] : null;
+    }
+  } catch (e) {}
+  return null;
+}
+const ytCache = {};
+async function ytTitle(id, url) {
+  if (ytCache[id] !== undefined) return ytCache[id];
+  let t = lsGet('yt:' + id);
+  if (!t) {
+    try {
+      if (window.RingbuchNative && window.__ringbuchCall) t = (await window.__ringbuchCall('ytTitle', {url})) || null;
+      else { const r = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent(url)); if (r.ok) t = (await r.json()).title || null; }
+    } catch (e) { t = null; }
+    if (t) lsSet('yt:' + id, t);
+  }
+  return ytCache[id] = t;
+}
+function fillText(e, text) {
+  e.textContent = '';
+  let last = 0;
+  for (const m of text.matchAll(URL_RE)) {
+    const url = m[0].replace(/[.,;:!?)\]]+$/, '');
+    e.append(text.slice(last, m.index));
+    last = m.index + url.length;
+    const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    const id = ytId(url);
+    if (id) {
+      a.className = 'yt';
+      const img = new Image(); img.src = 'https://i.ytimg.com/vi/' + encodeURIComponent(id) + '/hqdefault.jpg'; img.alt = '';
+      const cap = document.createElement('span'); cap.textContent = ytCache[id] || 'YouTube-Video';
+      a.append(img, cap);
+      if (!ytCache[id]) ytTitle(id, url).then(t => { if (t) cap.textContent = t; });
+    } else a.textContent = url;
+    e.append(a);
+  }
+  e.append(text.slice(last));
+}
 function textEl(k, t, live) {
   const e = document.createElement('div');
   e.className = 'tx'; e.dataset.id = t.id;
   e.style.cssText = `left:${t.x * u}px;top:${t.y * u}px;font-size:${t.s * u}px;line-height:${LS * u}px;color:${t.c};max-width:${(975 - t.x) * u}px`;
-  e.textContent = t.text;
+  const editing = live && tool === 'text' && !(t.text.trim() && !canDelete(k, t));
+  if (editing) e.textContent = t.text; else fillText(e, t.text); // Links und YouTube-Karten nur außerhalb der Bearbeitung
   if (live && tool === 'text' && t.text.trim() && !canDelete(k, t)) {
-    e.addEventListener('click', () => noDelete(k, t)); // Bearbeiten wäre Löschen: gesperrt
+    e.addEventListener('click', ev => { if (!ev.target.closest('a')) noDelete(k, t); }); // Bearbeiten wäre Löschen: gesperrt
   } else if (live && tool === 'text') {
     e.contentEditable = 'true';
     e.spellcheck = false;
@@ -667,15 +719,31 @@ function textEl(k, t, live) {
   }
   return e;
 }
-let delBtn = null;
+let delBtn = null, moveBtn = null;
 function showDel(e, k, t) {
   hideDel();
   delBtn = document.createElement('button'); delBtn.className = 'txdel'; delBtn.textContent = '×'; delBtn.setAttribute('aria-label', 'Text löschen');
   delBtn.onpointerdown = ev => { ev.preventDefault(); ev.stopPropagation(); const d = days[k]; d.texts = d.texts.filter(x => x !== t); e.remove(); hideDel(); touch(k); };
-  e.closest('.page').appendChild(delBtn); placeDel(e);
+  moveBtn = document.createElement('button'); moveBtn.className = 'txmove'; moveBtn.textContent = '✥'; moveBtn.setAttribute('aria-label', 'Text verschieben');
+  moveBtn.onpointerdown = ev => startMove(ev, e, k, t);
+  e.closest('.page').appendChild(delBtn); e.closest('.page').appendChild(moveBtn); placeDel(e);
 }
-function placeDel(e) { if (!delBtn) return; delBtn.style.left = (e.offsetLeft + e.offsetWidth - 12) + 'px'; delBtn.style.top = (e.offsetTop - 18) + 'px'; }
-function hideDel() { if (delBtn) { delBtn.remove(); delBtn = null; } }
+function startMove(ev, e, k, t) {
+  ev.preventDefault(); ev.stopPropagation();
+  const page = e.closest('.page'), btn = ev.currentTarget; pushHist(k);
+  try { btn.setPointerCapture(ev.pointerId); } catch (x) {}
+  const [x0, y0] = toUnits(page, ev), ox = t.x, oy = t.y, maxY = k <= todayKey() ? reflTop() - LS : PHu() - LS;
+  btn.onpointermove = m => {
+    const [x, y] = toUnits(page, m);
+    t.x = Math.round(Math.min(Math.max(ox + x - x0, 100), 860));
+    t.y = Math.max(TOP, Math.min(maxY, TOP + Math.round((oy + y - y0 - TOP) / LS) * LS));
+    e.style.left = t.x * u + 'px'; e.style.top = t.y * u + 'px'; e.style.maxWidth = (975 - t.x) * u + 'px'; placeDel(e);
+  };
+  const up = () => { btn.onpointermove = btn.onpointerup = btn.onpointercancel = null; touch(k); };
+  btn.onpointerup = up; btn.onpointercancel = up;
+}
+function placeDel(e) { if (!delBtn) return; delBtn.style.left = (e.offsetLeft + e.offsetWidth - 12) + 'px'; delBtn.style.top = (e.offsetTop - 18) + 'px'; if (moveBtn) { moveBtn.style.left = (e.offsetLeft - 16) + 'px'; moveBtn.style.top = (e.offsetTop - 18) + 'px'; } }
+function hideDel() { if (delBtn) { delBtn.remove(); delBtn = null; } if (moveBtn) { moveBtn.remove(); moveBtn = null; } }
 
 function pushHist(k) { (hist[k] = hist[k] || []).push(JSON.stringify(encode(days[k]))); if (hist[k].length > 40) hist[k].shift(); }
 
@@ -916,6 +984,9 @@ function animate(old, nw, dir) {
 /* ---------- Stimmung ---------- */
 let moodKey = null;
 function openMood(k, fromReminder) {
+  // Frist: vorhandene Stimmung nur 2 Tage rückwirkend ändern; fehlende Stimmung noch 3 Tage rückwirkend nachtragen
+  const age = todayIdx() - dayIdx(k), had = !!(days[k] && days[k].mood);
+  if (age > (had ? 2 : 3)) { toast(had ? 'Eine Stimmung kannst du nur 2 Tage rückwirkend ändern.' : 'Eine fehlende Stimmung kannst du nur 3 Tage rückwirkend nachtragen.'); return; }
   moodKey = k;
   const d = days[k] || blank(), dt = dateOf(k);
   $('#moodTitle').textContent = k === todayKey() ? 'Wie geht\'s dir heute?' : 'Wie ging\'s dir an dem Tag?';
