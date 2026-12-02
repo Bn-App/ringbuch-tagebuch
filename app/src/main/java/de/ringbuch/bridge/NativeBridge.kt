@@ -30,6 +30,8 @@ class NativeBridge(
     interface Host {
         fun unlock(onResult: (String) -> Unit)
         fun setLock(enabled: Boolean)
+        /** Erinnerung planen; [onResult] = Benachrichtigungen erlaubt? */
+        fun setReminder(enabled: Boolean, hour: Int, minute: Int, ask: Boolean, onResult: (Boolean) -> Unit)
     }
 
     // Ein einzelner Thread hält die Schreibreihenfolge ein.
@@ -54,6 +56,17 @@ class NativeBridge(
             scope.launch {
                 val title = runCatching { YoutubeTitle.fetch(JSONObject(argsJson).getString("url")) }.getOrNull()
                 resolve(id, true, JSONObject.quote(title ?: ""))
+            }
+            return
+        }
+        if (method == "setReminder") {
+            try {
+                val a = JSONObject(argsJson)
+                host.setReminder(a.optBoolean("enabled", false), a.optInt("hour", 20), a.optInt("minute", 0), a.optBoolean("ask", false)) { granted ->
+                    resolve(id, true, JSONObject().put("granted", granted).toString())
+                }
+            } catch (e: Exception) {
+                resolve(id, false, JSONObject.quote(e.message ?: e.javaClass.simpleName))
             }
             return
         }
