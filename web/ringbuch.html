@@ -736,15 +736,18 @@ function textEl(k, t, live) {
     }, 150));
   }
   if (live && tool !== 'text' && tool !== 'eraser') e.addEventListener('click', ev => { // mit jedem Werkzeug: Tippen auf einen Text zeigt Verschieben (✥) und Löschen (×)
-    if (ev.target.closest('a')) return;
+    const yt = ev.target.closest('a.yt');
+    if (ev.target.closest('a') && !yt) return;
+    if (yt && delFor === e) return; // zweites Tippen auf die markierte Karte öffnet das Video
+    if (yt) ev.preventDefault();
     if (canDelete(k, t)) showDel(e, k, t); else noDelete(k, t);
   });
   if (live) e.addEventListener('click', ev => { if (tool !== 'eraser') return; ev.preventDefault(); ev.stopPropagation(); askDelText(e, k, t); });
   return e;
 }
-let delBtn = null, moveBtn = null;
+let delBtn = null, moveBtn = null, delFor = null;
 function showDel(e, k, t) {
-  hideDel();
+  hideDel(); delFor = e;
   delBtn = document.createElement('button'); delBtn.className = 'txdel'; delBtn.textContent = '×'; delBtn.setAttribute('aria-label', 'Text löschen');
   delBtn.onpointerdown = ev => { ev.preventDefault(); ev.stopPropagation(); const d = days[k]; d.texts = d.texts.filter(x => x !== t); e.remove(); hideDel(); touch(k); };
   moveBtn = document.createElement('button'); moveBtn.className = 'txmove'; moveBtn.textContent = '✥'; moveBtn.setAttribute('aria-label', 'Text verschieben');
@@ -784,13 +787,13 @@ function askDelText(e, k, t) {
   document.body.appendChild(askEl);
 }
 document.addEventListener('pointerdown', ev => { if (askEl && !ev.target.closest('.askdel')) closeAsk(); if (delBtn && tool !== 'text' && !ev.target.closest('.tx,.txdel,.txmove')) hideDel(); }, true);
-function hideDel() { closeAsk(); if (delBtn) { delBtn.remove(); delBtn = null; } if (moveBtn) { moveBtn.remove(); moveBtn = null; } }
+function hideDel() { delFor = null; closeAsk(); if (delBtn) { delBtn.remove(); delBtn = null; } if (moveBtn) { moveBtn.remove(); moveBtn = null; } }
 
 function pushHist(k) { (hist[k] = hist[k] || []).push(JSON.stringify(encode(days[k]))); if (hist[k].length > 40) hist[k].shift(); }
 
 /* ---------- Eingabe auf der Seite ---------- */
 function toUnits(el, ev) { const r = el.getBoundingClientRect(); return [(ev.clientX - r.left) / u, (ev.clientY - r.top) / u]; }
-/* ---------- Ringmenü (3 Sekunden drücken) ---------- */
+/* ---------- Ringmenü (dreimal schnell tippen) ---------- */
 const RING_TOOLS = [{id: 'pen', n: 'Stift'}, {id: 'eraser', n: 'Radierer'}, {id: 'text', n: 'Text'}, {id: 'sticker', n: 'Sticker'}, {id: 'emoji', n: 'Smileys', ch: '😊'}];
 const RING_EMOJI = ['😊', '😂', '😍', '🥰', '😢', '😡', '😴', '👍', '❤️', '🎉', '⭐', '🔥'];
 let ringEl = null, ringSt = null, ringSwallowUntil = 0, ringBypass = false;
@@ -864,21 +867,27 @@ document.addEventListener('click', ev => { if (!ringBypass && Date.now() < ringS
 function wirePage(el, k) {
   const cv = el.querySelector('canvas');
   let st = null, ctx = null, erasing = false;
-  /* 3 Sekunden Finger halten, ohne zu wischen: Ringmenü um den Finger */
-  let lp = null;
-  const lpCancel = () => { if (lp) { clearTimeout(lp.t); lp = null; } };
+  /* Dreimal schnell tippen (Finger): Ringmenü an dieser Stelle */
+  let tap = null; // {n, x, y, t, len, down, moved}
   el.addEventListener('contextmenu', ev => ev.preventDefault()); el.addEventListener('selectstart', ev => { if (!ev.target.closest || !ev.target.closest('.tx')) ev.preventDefault(); });
   el.addEventListener('pointerdown', ev => {
-    lpCancel();
-    if (ev.pointerType === 'pen' || ev.target.closest('.mood,.corner,.txdel,.txmove,.tx,.sticker,.sh,.sx,.blank,.hint,button,a')) return;
-    const [x, y] = toUnits(el, ev);
-    lp = {id: ev.pointerId, cx: ev.clientX, cy: ev.clientY, t: setTimeout(() => {
-      lp = null; st = null; erasing = false; paint(cv, days[k] || blank()); // angefangenen Punkt verwerfen
-      openRing(k, x, y, ev.clientX, ev.clientY);
-    }, 3000)};
+    const tx = ev.target.closest && ev.target.closest('.tx');
+    if (ev.pointerType === 'pen' || ev.target.closest('.mood,.corner,.txdel,.txmove,.sticker,.sh,.sx,.blank,.hint,button,a') || (tx && tx.textContent.trim())) { tap = null; return; }
+    const now = Date.now();
+    if (!tap || now - tap.t > 700 || Math.hypot(ev.clientX - tap.x, ev.clientY - tap.y) > 40) tap = {n: 0, len: (hist[k] || []).length};
+    tap.n++; tap.t = now; tap.x = ev.clientX; tap.y = ev.clientY; tap.down = now; tap.moved = false; tap.id = ev.pointerId;
   });
-  el.addEventListener('pointermove', ev => { if (lp && ev.pointerId === lp.id && Math.hypot(ev.clientX - lp.cx, ev.clientY - lp.cy) > 14) lpCancel(); });
-  el.addEventListener('pointerup', lpCancel); // pointercancel bewusst ignoriert: Android sendet es beim langen Druck, der Finger liegt noch
+  el.addEventListener('pointermove', ev => { if (tap && ev.pointerId === tap.id && Math.hypot(ev.clientX - tap.x, ev.clientY - tap.y) > 14) tap = null; });
+  el.addEventListener('pointerup', ev => {
+    if (!tap || ev.pointerId !== tap.id) return;
+    if (Date.now() - tap.down > 400) { tap = null; return; }
+    tap.t = Date.now();
+    if (tap.n < 3) return;
+    const t0 = tap, [x, y] = toUnits(el, ev); tap = null;
+    const h = hist[k]; // die drei Tipper haben Punkte/Textfelder angelegt: Stand vor dem ersten Tippen wiederherstellen
+    if (h && h.length > t0.len) { days[k] = decode(JSON.parse(h[t0.len])); h.length = t0.len; touch(k); render(); }
+    openRing(k, x, y, ev.clientX, ev.clientY);
+  });
   el.addEventListener('pointerdown', ev => {
     active = k;
     if (ev.target.closest('.mood,.corner,.txdel,.tx,.blank')) return;
