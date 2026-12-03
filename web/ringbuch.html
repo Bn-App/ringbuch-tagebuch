@@ -661,14 +661,13 @@ function buildPage(k, side, live) {
     ${nb ? `<div class="head"><small>Notizbuch</small><b>Seite ${nbNum(k)}</b></div>` : `<div class="head"><small>${WD[dt.getDay()]}</small><b>${dt.getDate()}. ${MO[dt.getMonth()]}${isToday ? '<span class="today">Heute</span>' : lock ? '<span class="lock">' + (future ? 'Noch nicht dran' : 'Nur lesen') + '</span>' : ''}</b></div>`}
     <canvas class="ink"></canvas><div class="texts"></div>`;
   const m0 = MOODS.find(x => x.k === d.mood);
-  const moodOk = !nb && !future && todayIdx() - dayIdx(k) <= (m0 ? 2 : 3); // Stimmung hat eigene Frist (2 Tage ändern, 3 Tage nachtragen)
-  if (!nb && !future && (m0 || !lock || moodOk)) {
+  if (!nb && !future && (m0 || !lock)) {
     const mb = document.createElement('button');
     const m = m0;
     mb.className = 'mood' + (m ? '' : ' empty');
     mb.setAttribute('aria-label', m ? 'Stimmung: ' + m.n : 'Stimmung eintragen');
     if (m) mb.innerHTML = faceSvg(m); else mb.textContent = 'Stimmung?';
-    if (live && (ed || moodOk)) mb.onclick = () => openMood(k); else if (live) mb.onclick = () => lockToast(k);
+    if (ed) mb.onclick = () => openMood(k); else if (live) mb.onclick = () => lockToast(k);
     el.appendChild(mb);
   }
   // Lochung an der Innenkante
@@ -1299,9 +1298,8 @@ function animate(old, nw, dir) {
 /* ---------- Stimmung ---------- */
 let moodKey = null;
 function openMood(k, fromReminder) {
-  // Frist: vorhandene Stimmung nur 2 Tage rückwirkend ändern; fehlende Stimmung noch 3 Tage rückwirkend nachtragen
-  const age = todayIdx() - dayIdx(k), had = !!(days[k] && days[k].mood);
-  if (age > (had ? 2 : 3)) { toast(had ? 'Eine Stimmung kannst du nur 2 Tage rückwirkend ändern.' : 'Eine fehlende Stimmung kannst du nur 3 Tage rückwirkend nachtragen.'); return; }
+  // Frist wie das übrige Tagebuch: Stimmung nur heute und gestern eintragen oder ändern
+  if (todayIdx() - dayIdx(k) > 1) { toast('Die Stimmung kannst du nur für heute und gestern eintragen oder ändern.'); return; }
   moodKey = k;
   const d = days[k] || blank(), dt = dateOf(k);
   $('#moodTitle').textContent = k === todayKey() ? 'Wie geht\'s dir heute?' : 'Wie ging\'s dir an dem Tag?';
