@@ -355,20 +355,21 @@ const MOODS = [
   {k: 'mies', n: 'Mies', c: '#c79ded', m: 'M34 68 Q50 58 66 68'},
   {k: 'schlecht', n: 'Schlecht', c: '#f36c5e', m: 'M32 72 Q50 54 68 72'}
 ];
-const lockOf = k => isNb(k) ? '' : k > todayKey() ? 'future' : k < addDays(todayKey(), -7) ? 'old' : '';
+const lockOf = k => isNb(k) ? '' : k > todayKey() ? 'future' : k < addDays(todayKey(), -1) ? 'old' : ''; // Tagebuch: nur heute und gestern bearbeitbar
 const canEdit = k => !lockOf(k);
 /* Löschfrist: am Seitentag Geschriebenes nur bis zum nächsten Tag löschen; nachträglich Geschriebenes
-   (wd = Schreibtag, später als der Seitentag) noch 7 Tage ab dem Schreiben. Ohne wd = am Seitentag geschrieben. */
+   (wd = Schreibtag, später als der Seitentag) bis zum Tag nach dem Schreiben. Ohne wd = am Seitentag geschrieben.
+   Da nur heute und gestern bearbeitbar sind, gilt praktisch: alles auf diesen beiden Seiten darf noch geändert werden. */
 const todayIdx = () => dayIdx(todayKey());
 const writtenOn = k => { const t = todayIdx(); return isNb(k) || t > dayIdx(k) ? {wd: t} : {}; };
 const isRetro = (k, item) => !isNb(k) && !!(item && item.wd && item.wd > dayIdx(k));
-function canDelete(k, item) { if (isNb(k)) return !item || !item.wd || todayIdx() - item.wd <= 1; return isRetro(k, item) ? todayIdx() - item.wd <= 7 : todayIdx() - dayIdx(k) <= 1; }
+function canDelete(k, item) { if (isNb(k)) return !item || !item.wd || todayIdx() - item.wd <= 1; if (lockOf(k)) return false; return isRetro(k, item) ? todayIdx() - item.wd <= 1 : todayIdx() - dayIdx(k) <= 1; }
 let delToastAt = 0;
 function noDelete(k, item) {
   if (Date.now() - delToastAt < 1500) return; delToastAt = Date.now();
-  toast(isRetro(k, item) ? 'Nachträglich Geschriebenes kannst du nur 7 Tage lang ändern oder löschen.' : 'Notizen vergangener Tage kannst du nur bis zum nächsten Tag ändern oder löschen.');
+  toast('Notizen kannst du nur bis zum nächsten Tag ändern oder löschen.');
 }
-function lockToast(k) { toast(lockOf(k) === 'future' ? 'Diese Seite ist noch nicht dran.' : 'Seiten kannst du nur 7 Tage nachträglich bearbeiten.'); }
+function lockToast(k) { toast(lockOf(k) === 'future' ? 'Diese Seite ist noch nicht dran.' : 'Im Tagebuch kannst du nur den gestrigen Tag nachträglich bearbeiten.'); }
 const REFL = [
   {k: 'f', a: 'Heute habe ich mich', b: 'gefühlt.', q: 'Wie hast du dich heute gefühlt?',
    o: ['froh', 'entspannt', 'dankbar', 'stolz', 'motiviert', 'verliebt', 'ruhig', 'neugierig', 'müde', 'gestresst', 'traurig', 'ängstlich', 'gereizt', 'einsam', 'überfordert', 'gelangweilt', 'nachdenklich', 'unsicher']},
@@ -660,13 +661,14 @@ function buildPage(k, side, live) {
     ${nb ? `<div class="head"><small>Notizbuch</small><b>Seite ${nbNum(k)}</b></div>` : `<div class="head"><small>${WD[dt.getDay()]}</small><b>${dt.getDate()}. ${MO[dt.getMonth()]}${isToday ? '<span class="today">Heute</span>' : lock ? '<span class="lock">' + (future ? 'Noch nicht dran' : 'Nur lesen') + '</span>' : ''}</b></div>`}
     <canvas class="ink"></canvas><div class="texts"></div>`;
   const m0 = MOODS.find(x => x.k === d.mood);
-  if (!nb && !future && (m0 || !lock)) {
+  const moodOk = !nb && !future && todayIdx() - dayIdx(k) <= (m0 ? 2 : 3); // Stimmung hat eigene Frist (2 Tage ändern, 3 Tage nachtragen)
+  if (!nb && !future && (m0 || !lock || moodOk)) {
     const mb = document.createElement('button');
     const m = m0;
     mb.className = 'mood' + (m ? '' : ' empty');
     mb.setAttribute('aria-label', m ? 'Stimmung: ' + m.n : 'Stimmung eintragen');
     if (m) mb.innerHTML = faceSvg(m); else mb.textContent = 'Stimmung?';
-    if (ed) mb.onclick = () => openMood(k); else if (live) mb.onclick = () => lockToast(k);
+    if (live && (ed || moodOk)) mb.onclick = () => openMood(k); else if (live) mb.onclick = () => lockToast(k);
     el.appendChild(mb);
   }
   // Lochung an der Innenkante
