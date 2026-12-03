@@ -73,6 +73,12 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:8px 16px;margin:12px 0 4px}
 .stat b{display:block;font:700 30px/1.05 Caveat,cursive;color:var(--ink)}
 .stat span{font-size:13px;color:var(--soft)}
+.words{display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:10px;margin:14px 0 2px}
+.wbox{background:rgba(0,0,0,.035);border-radius:14px;padding:10px 12px}
+.wbox h3{margin:0 0 6px;font:800 13px/1.2 Nunito,system-ui,sans-serif;color:var(--soft);letter-spacing:.03em;text-transform:uppercase}
+.wcloud{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;font-family:Caveat,cursive;font-weight:700;line-height:1.05}
+.wcloud span{white-space:nowrap}
+.wcloud .none{font:500 14px/1.3 Nunito,system-ui,sans-serif;color:var(--soft)}
 .dist{display:flex;height:14px;border-radius:99px;overflow:hidden;margin:10px 0 4px;background:#ebe6d8}
 .dist i{display:block;height:100%}
 .empty-chart{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;font:500 26px/1.2 Caveat,cursive;color:var(--soft)}
@@ -289,6 +295,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:#1d4450}
     <div class="chart" id="chart"></div>
     <div class="dist" id="dist"></div>
     <div class="stats" id="stats"></div>
+    <div class="words" id="words"></div>
     <div class="row" style="margin-top:12px"><span class="note" style="margin:0 auto 0 0;align-self:center">Tippe auf einen Punkt, um den Tag aufzuschlagen.</span><button class="btn main" id="histClose">Schließen</button></div>
   </div>
 </div>
@@ -1462,6 +1469,32 @@ function histData() {
   const keys = []; for (let k = start; k <= t; k = addDays(k, 1)) keys.push(k);
   return keys.map(k => ({k, m: moodIdx[k] && lvl(moodIdx[k]) >= 0 ? moodIdx[k] : null}));
 }
+/* Häufigste Antworten der drei Rückblick-Sätze im gewählten Zeitraum als Wortwolken */
+let wordsRun = 0;
+async function drawWords() {
+  const run = ++wordsRun, keys = histData().map(d => d.k), box = $('#words');
+  for (let i = 0; i < keys.length; i += 25) await Promise.all(keys.slice(i, i + 25).map(loadDay)); // auch Tage, die noch nicht im Zwischenspeicher sind
+  if (run !== wordsRun) return; // inzwischen anderer Zeitraum gewählt
+  const groups = [['f', 'Gefühle', '#2a6fdb'], ['k', 'Kraftspender', '#2f8a4f'], ['b', 'Belastungen', '#c4553f']];
+  box.innerHTML = '';
+  groups.forEach(([q, title, col]) => {
+    const cnt = {};
+    keys.forEach(k => ((days[k] && days[k].refl && days[k].refl[q]) || []).forEach(w => { cnt[w] = (cnt[w] || 0) + 1; }));
+    const list = Object.entries(cnt).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'de')).slice(0, 18);
+    const card = document.createElement('div'); card.className = 'wbox';
+    const h = document.createElement('h3'); h.textContent = title; card.appendChild(h);
+    const cl = document.createElement('div'); cl.className = 'wcloud'; card.appendChild(cl);
+    if (!list.length) { const n = document.createElement('span'); n.className = 'none'; n.textContent = 'In diesem Zeitraum noch nichts eingetragen.'; cl.appendChild(n); }
+    const max = list.length ? list[0][1] : 1, min = list.length ? list[list.length - 1][1] : 1;
+    list.sort((a, b) => a[0].localeCompare(b[0], 'de')).forEach(([w, c]) => { // alphabetisch, Größe = Häufigkeit
+      const f = max === min ? 0.6 : (c - min) / (max - min);
+      const e = document.createElement('span'); e.textContent = w; e.title = w + ': ' + c + (c === 1 ? ' Tag' : ' Tage');
+      e.style.fontSize = Math.round(18 + f * 22) + 'px'; e.style.color = col; e.style.opacity = (0.55 + f * 0.45).toFixed(2);
+      cl.appendChild(e);
+    });
+    box.appendChild(card);
+  });
+}
 function drawChart() {
   const box = $('#chart'), W = box.clientWidth, H = box.clientHeight;
   if (!W || !H) return;
@@ -1517,7 +1550,7 @@ function openHist() {
   document.querySelectorAll('#rangeSeg button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.r === range));
   $('#histVeil').hidden = false;
   if (!chartRO) { chartRO = new ResizeObserver(() => { if (!$('#histVeil').hidden) drawChart(); }); chartRO.observe($('#chart')); }
-  drawChart();
+  drawChart(); drawWords();
 }
 $('#histBtn').onclick = openHist;
 $('#histClose').onclick = () => { $('#histVeil').hidden = true; };
