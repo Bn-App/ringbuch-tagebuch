@@ -83,6 +83,13 @@ class MainActivity : AppCompatActivity() {
             val token = runCatching { DriveAuth.resultFromIntent(this, res.data).accessToken }.getOrNull()
             cb?.invoke(token)
         }
+    private var pendingPhoto: Uri? = null
+    private val takePicture =
+        registerForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+            val uri = pendingPhoto; pendingPhoto = null
+            fileCallback?.onReceiveValue(if (ok && uri != null) arrayOf(uri) else null)
+            fileCallback = null
+        }
     private val pickMedia =
         registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
             fileCallback?.onReceiveValue(uri?.let { arrayOf(it) })
@@ -199,6 +206,19 @@ class MainActivity : AppCompatActivity() {
                 skipLockOnce = true // Fotoauswahl verlässt die App kurz, nicht sperren
                 fileCallback?.onReceiveValue(null)
                 fileCallback = callback
+                if (params.isCaptureEnabled) { // Seite will ein Foto aufnehmen (Sticker)
+                    try {
+                        val dir = java.io.File(cacheDir, "camera").apply { mkdirs() }
+                        dir.listFiles()?.forEach { it.delete() } // alte Aufnahmen weg
+                        val file = java.io.File(dir, "foto-${System.currentTimeMillis()}.jpg")
+                        val uri = androidx.core.content.FileProvider.getUriForFile(this@MainActivity, "$packageName.files", file)
+                        pendingPhoto = uri
+                        takePicture.launch(uri)
+                        return true
+                    } catch (e: Exception) {
+                        pendingPhoto = null // keine Kamera-App: Galerie anbieten
+                    }
+                }
                 pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 return true
             }
