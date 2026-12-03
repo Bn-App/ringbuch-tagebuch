@@ -217,6 +217,14 @@ android {
 ```
 ProGuard-Regel nicht vergessen: `-keepclassmembers class de.ringbuch.bridge.NativeBridge { @android.webkit.JavascriptInterface <methods>; }`
 
+## 8a. Notizbuch neben dem Tagebuch
+
+- Startbildschirm: links der Deckel „Mein Notizbuch“, rechts das Tagebuch; auf schmalen Bildschirmen ein Deckel mit Umschalter (⇄). Im aufgeschlagenen Buch wechselt ein Knopf in der Leiste zwischen beiden.
+- Durchlaufende Seiten ohne Tagesbezug (Schlüssel `nb-0001`, `nb-0002` …, im selben Speicher wie die Tage, daher gelten PIN und Drive-Sicherung automatisch). Keine Stimmung, kein Rückblick.
+- Datum am Rand: Für jeden Schreibtag erscheint das Datum in der Zeile, in der an diesem Tag auf der Seite zuerst geschrieben wurde (berechnet aus `wd` der Striche, Texte und Sticker, nicht gespeichert).
+- Ändern/Löschen wie im Tagebuch: am Schreibtag und am Tag danach.
+- Blättern nach vorn bis eine Doppelseite hinter die letzte beschriebene Seite (`settings.nbLast`).
+
 ## 9. Meilensteine
 
 1. **M1 Hülle:** Projekt, WebView mit `ringbuch.html`, Shim mit lokalem Speicher, Fotoauswahl, Zurück-Taste. Erste signierte Release-APK über den Workflow (`v0.1.0`) und Installation auf dem Fold.

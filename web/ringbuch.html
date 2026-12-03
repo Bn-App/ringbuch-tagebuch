@@ -43,6 +43,13 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .plate b{display:block;font:700 calc(var(--u)*96)/1 Caveat,cursive}
 .plate small{display:block;margin-top:calc(var(--u)*14);font:700 calc(var(--u)*32)/1 Nunito,sans-serif;color:var(--soft);letter-spacing:.04em}
 .band{position:absolute;top:0;bottom:0;right:calc(var(--u)*90);width:calc(var(--u)*28);background:linear-gradient(90deg,#1c1c1f,#3b3b40 50%,#1c1c1f)}
+.nbcover.mir{border-radius:14px 4px 4px 14px;box-shadow:inset -6px 0 10px rgba(0,0,0,.25),0 18px 40px rgba(0,0,0,.4)}
+.nbcover.mir .band{right:auto;left:calc(var(--u)*90)}
+.nbcover.mir .plate{left:18%;right:14%}
+.nbcover.mir .open{right:auto;left:calc(var(--u)*150);text-align:left}
+.cvSwap{left:auto;right:calc(var(--u)*60);bottom:auto;top:calc(var(--u)*55)}
+.nbdates{position:absolute;inset:0;pointer-events:none;z-index:2}
+.nbd{position:absolute;left:0;width:calc(var(--u)*86);text-align:right;font:700 calc(var(--u)*26)/calc(var(--u)*50) Caveat,cursive;color:var(--soft);white-space:nowrap}
 .open{position:absolute;left:0;right:0;bottom:7%;text-align:center;font:700 calc(var(--u)*38)/1.2 Nunito,sans-serif;opacity:.85}
 .refl{position:absolute;left:calc(var(--u)*110);right:calc(var(--u)*60);z-index:3;font-family:Caveat,cursive;pointer-events:none}
 .refl h3{margin:0;height:calc(var(--u)*50);font:700 calc(var(--u)*38)/calc(var(--u)*50) Nunito,sans-serif;color:var(--soft);letter-spacing:.02em}
@@ -212,6 +219,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:#1d4450}
       <div id="label">Dezember 2026</div>
       <button class="ib" id="next" aria-label="Weiterblättern"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
       <button class="ib" id="todayBtn" title="Heute" aria-label="Zu heute springen"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/><circle cx="12" cy="15" r="1.6" fill="currentColor"/></svg></button>
+      <button class="ib" id="bookBtn" title="Zum Notizbuch" aria-label="Zum Notizbuch"><svg viewBox="0 0 24 24"><path d="M6 4h11a2 2 0 012 2v14H8a2 2 0 01-2-2z"/><path d="M6 16a2 2 0 012-2h11M10 8h5"/></svg></button>
     </div>
     <div class="grp" id="tools">
       <button class="ib" data-tool="hand" title="Blättern" aria-label="Blättern"><svg viewBox="0 0 24 24"><path d="M8 13V5.5a1.5 1.5 0 013 0V11m0-1.5v-2a1.5 1.5 0 013 0V11m0-1a1.5 1.5 0 013 0v4.5a6.5 6.5 0 01-6.5 6.5h-.3a6 6 0 01-4.6-2.2L4.3 15.6a1.6 1.6 0 012.4-2.1L8 15"/></svg></button>
@@ -337,14 +345,14 @@ const MOODS = [
   {k: 'mies', n: 'Mies', c: '#c79ded', m: 'M34 68 Q50 58 66 68'},
   {k: 'schlecht', n: 'Schlecht', c: '#f36c5e', m: 'M32 72 Q50 54 68 72'}
 ];
-const lockOf = k => k > todayKey() ? 'future' : k < addDays(todayKey(), -7) ? 'old' : '';
+const lockOf = k => isNb(k) ? '' : k > todayKey() ? 'future' : k < addDays(todayKey(), -7) ? 'old' : '';
 const canEdit = k => !lockOf(k);
 /* Löschfrist: am Seitentag Geschriebenes nur bis zum nächsten Tag löschen; nachträglich Geschriebenes
    (wd = Schreibtag, später als der Seitentag) noch 7 Tage ab dem Schreiben. Ohne wd = am Seitentag geschrieben. */
 const todayIdx = () => dayIdx(todayKey());
-const writtenOn = k => { const t = todayIdx(); return t > dayIdx(k) ? {wd: t} : {}; };
-const isRetro = (k, item) => !!(item && item.wd && item.wd > dayIdx(k));
-function canDelete(k, item) { return isRetro(k, item) ? todayIdx() - item.wd <= 7 : todayIdx() - dayIdx(k) <= 1; }
+const writtenOn = k => { const t = todayIdx(); return isNb(k) || t > dayIdx(k) ? {wd: t} : {}; };
+const isRetro = (k, item) => !isNb(k) && !!(item && item.wd && item.wd > dayIdx(k));
+function canDelete(k, item) { if (isNb(k)) return !item || !item.wd || todayIdx() - item.wd <= 1; return isRetro(k, item) ? todayIdx() - item.wd <= 7 : todayIdx() - dayIdx(k) <= 1; }
 let delToastAt = 0;
 function noDelete(k, item) {
   if (Date.now() - delToastAt < 1500) return; delToastAt = Date.now();
@@ -372,6 +380,11 @@ const dateOf = k => { const [y, m, d] = k.split('-').map(Number); return new Dat
 const addDays = (k, n) => { const d = dateOf(k); d.setDate(d.getDate() + n); return keyOf(d); };
 const dayIdx = k => { const [y, m, d] = k.split('-').map(Number); return Math.round(Date.UTC(y, m - 1, d) / 864e5); };
 const todayKey = () => keyOf(new Date());
+/* Notizbuch: durchlaufende Seiten nb-0001, nb-0002 … (gleicher Speicher wie die Tage, also auch in PIN und Sicherung) */
+const isNb = k => typeof k === 'string' && k.startsWith('nb-');
+const nbKey = n => 'nb-' + String(n).padStart(4, '0');
+const nbNum = k => parseInt(k.slice(3), 10);
+const nbLastKey = () => nbKey(Math.max(1, settings.nbLast || 1));
 
 function faceSvg(m) {
   // nach Bennys Vorlage: flache Farbe, dicker schwarzer Rand, schwarze Gesichtszüge
@@ -430,7 +443,27 @@ function queueSave(k, ms = 700) {
   clearTimeout(timers[k]);
   timers[k] = setTimeout(() => flush(k), ms);
 }
-function touch(k) { days[k].updated = Date.now(); queueSave(k); syncMood(k); }
+function touch(k) {
+  days[k].updated = Date.now(); queueSave(k); syncMood(k);
+  if (isNb(k)) { if (nbNum(k) > (settings.nbLast || 0) && !isEmpty(days[k])) { settings.nbLast = nbNum(k); saveSettings(); } drawStamps(k); }
+}
+/* Datum im Notizbuch: für jeden Schreibtag am Rand der Zeile, in der an diesem Tag auf der Seite begonnen wurde */
+function stampsOf(d) {
+  const first = {}, line = y => Math.max(TOP, TOP + Math.floor((y - TOP) / LS) * LS);
+  const add = (wd, y) => { if (wd && (first[wd] === undefined || y < first[wd])) first[wd] = y; };
+  d.strokes.forEach(st => { let m = Infinity; for (let i = 1; i < st.pts.length; i += 2) m = Math.min(m, st.pts[i]); add(st.wd, line(m + 8)); });
+  d.texts.forEach(t => { if (t.text.trim()) add(t.wd, line(t.y + 4)); });
+  (d.stk || []).forEach(st => add(st.wd, line(st.y - st.w / 2)));
+  const out = Object.keys(first).map(Number).sort((a, b) => a - b).map(wd => ({wd, y: first[wd]})).sort((a, b) => a.y - b.y || a.wd - b.wd);
+  for (let i = 1; i < out.length; i++) if (out[i].y <= out[i - 1].y) out[i].y = out[i - 1].y + LS; // nicht übereinander
+  return out;
+}
+function stampText(wd) { const d = new Date(wd * 864e5), y = d.getUTCFullYear(); return d.getUTCDate() + '.' + (d.getUTCMonth() + 1) + '.' + (y !== new Date().getFullYear() ? String(y).slice(2) : ''); }
+function fillStamps(box, d) {
+  box.innerHTML = '';
+  stampsOf(d).forEach(m => { const e = document.createElement('div'); e.className = 'nbd'; e.style.top = m.y * u + 'px'; e.textContent = stampText(m.wd); box.appendChild(e); });
+}
+function drawStamps(k) { const b = document.querySelector('.page[data-k="' + k + '"] .nbdates'); if (b && days[k]) fillStamps(b, days[k]); }
 /* Stimmungs-Index: alle Stimmungen in einem kleinen Dokument, für den Verlauf */
 let moodIdx = lsGet('moods') || null;
 if (!moodIdx) {
@@ -531,6 +564,7 @@ let fold = null; // Android-App meldet die Faltkante: {state, orientation, x, y,
 
 function visibleKeys() {
   if (!spread) return [cur];
+  if (isNb(cur)) { const n = nbNum(cur), l = n % 2 ? n : n - 1; return [nbKey(l), nbKey(l + 1)]; }
   const left = dayIdx(cur) % 2 === 0 ? cur : addDays(cur, -1);
   return [left, addDays(left, 1)];
 }
@@ -610,13 +644,13 @@ function buildPage(k, side, live) {
   el.className = 'page ' + side + (live && tool === 'text' ? ' edit' : '');
   el.style.cssText = `left:${slotX(side)}px;width:${pageW}px;height:${pageH}px;--u:${u}px`;
   el.dataset.k = k;
-  const dt = dateOf(k), isToday = k === todayKey(), future = k > todayKey(), lock = lockOf(k), ed = live && !lock;
+  const nb = isNb(k), dt = nb ? new Date() : dateOf(k), isToday = !nb && k === todayKey(), future = !nb && k > todayKey(), lock = lockOf(k), ed = live && !lock;
   if (!ed) el.classList.remove('edit');
   el.innerHTML = `<div class="paper ${settings.paper === 'kariert' ? 'grid' : 'lined'}"></div>
-    <div class="head"><small>${WD[dt.getDay()]}</small><b>${dt.getDate()}. ${MO[dt.getMonth()]}${isToday ? '<span class="today">Heute</span>' : lock ? '<span class="lock">' + (future ? 'Noch nicht dran' : 'Nur lesen') + '</span>' : ''}</b></div>
+    ${nb ? `<div class="head"><small>Notizbuch</small><b>Seite ${nbNum(k)}</b></div>` : `<div class="head"><small>${WD[dt.getDay()]}</small><b>${dt.getDate()}. ${MO[dt.getMonth()]}${isToday ? '<span class="today">Heute</span>' : lock ? '<span class="lock">' + (future ? 'Noch nicht dran' : 'Nur lesen') + '</span>' : ''}</b></div>`}
     <canvas class="ink"></canvas><div class="texts"></div>`;
   const m0 = MOODS.find(x => x.k === d.mood);
-  if (!future && (m0 || !lock)) {
+  if (!nb && !future && (m0 || !lock)) {
     const mb = document.createElement('button');
     const m = m0;
     mb.className = 'mood' + (m ? '' : ' empty');
@@ -633,7 +667,7 @@ function buildPage(k, side, live) {
   corner.setAttribute('aria-label', side === 'L' ? 'Zurückblättern' : 'Weiterblättern');
   if (live) corner.onclick = () => go(side === 'L' ? -1 : 1);
   el.appendChild(corner);
-  if (!future && (!lock || Object.values(d.refl || {}).some(a => a && a.length))) el.appendChild(reflEl(k, d, ed));
+  if (!nb && !future && (!lock || Object.values(d.refl || {}).some(a => a && a.length))) el.appendChild(reflEl(k, d, ed));
   if ((d.stk || []).length || (ed && tool === 'sticker')) {
     const sl = document.createElement('div'); sl.className = 'stk';
     (d.stk || []).forEach(st => sl.appendChild(stickerEl(st)));
@@ -651,6 +685,12 @@ function buildPage(k, side, live) {
   if (live && future) {
     const h = document.createElement('div'); h.className = 'hint';
     h.textContent = 'Diese Seite ist noch nicht dran. Du kannst sie an ihrem Tag gestalten.';
+    el.appendChild(h);
+  }
+  if (nb) { const sd = document.createElement('div'); sd.className = 'nbdates'; el.appendChild(sd); fillStamps(sd, d); }
+  if (live && nb && nbNum(k) === 1 && isEmpty(d) && !d.texts.length) {
+    const h = document.createElement('div'); h.className = 'hint';
+    h.textContent = 'Dein Notizbuch. Schreib einfach los, das Datum kommt von selbst an den Rand.';
     el.appendChild(h);
   }
   if (live && isToday && isEmpty(d) && !d.texts.length) {
@@ -1045,15 +1085,17 @@ function rings(target) {
     target.appendChild(r);
   });
 }
-function coverEl() {
+const NB_COLOR = '#2f5d8a';
+function coverEl(kind) {
+  const nb = kind === 'n', mir = nb && spread; // Notizbuch liegt links: Deckel gespiegelt, Lochung rechts
   const c = document.createElement('div');
-  c.className = 'page cover';
-  c.style.cssText = `left:${slotX(spread ? 'R' : 'S')}px;width:${pageW}px;height:${pageH}px;--u:${u}px;--board:${settings.cover.color}`;
+  c.className = 'page cover' + (nb ? ' nbcover' : '') + (mir ? ' mir' : '');
+  c.style.cssText = `left:${slotX(spread ? (nb ? 'L' : 'R') : 'S')}px;width:${pageW}px;height:${pageH}px;--u:${u}px;--board:${nb ? NB_COLOR : settings.cover.color}`;
   c.innerHTML = `<div class="band"></div><div class="plate"><b></b><small></small></div>`;
-  c.querySelector('.plate b').textContent = settings.cover.title || 'Mein Tagebuch';
-  c.querySelector('.plate small').textContent = settings.cover.sub || '';
-  settings.cover.stickers.forEach(st => c.appendChild(stickerEl(st)));
-  ringYs().forEach(y => { const h = document.createElement('div'); h.className = 'hole'; h.style.left = 16 * u + 'px'; h.style.top = (y - 15) * u + 'px'; c.appendChild(h); });
+  c.querySelector('.plate b').textContent = nb ? 'Mein Notizbuch' : settings.cover.title || 'Mein Tagebuch';
+  c.querySelector('.plate small').textContent = nb ? (settings.nbLast ? settings.nbLast + (settings.nbLast === 1 ? ' Seite' : ' Seiten') : '') : settings.cover.sub || '';
+  if (!nb) settings.cover.stickers.forEach(st => c.appendChild(stickerEl(st)));
+  ringYs().forEach(y => { const h = document.createElement('div'); h.className = 'hole'; h.style.left = (mir ? 954 : 16) * u + 'px'; h.style.top = (y - 15) * u + 'px'; c.appendChild(h); });
   return c;
 }
 function stickerSrc(st) { return st.a ? '/_blob/' + st.a : (typeof st.d === 'string' && st.d.startsWith('data:image/') ? st.d : ''); }
@@ -1063,20 +1105,55 @@ function stickerEl(st) {
   im.style.cssText = `left:${st.x * u}px;top:${st.y * u}px;width:${st.w * u}px;--r:${st.r || 0}deg`;
   return im;
 }
+let coverSel = 'd'; // Einzelseite (schmal): welcher Deckel zu sehen ist
 function renderCover() {
   hideDel(); book.innerHTML = '';
-  const c = coverEl(); c.setAttribute('role', 'button'); c.setAttribute('aria-label', 'Tagebuch aufschlagen');
-  c.onclick = openBook;
-  c.insertAdjacentHTML('beforeend', '<div class="open">Antippen zum Aufschlagen</div>');
-  const eb = document.createElement('button'); eb.className = 'cvEdit'; eb.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z"/></svg>Gestalten';
-  eb.onclick = ev => { ev.stopPropagation(); withPin(openEditor); };
-  c.appendChild(eb);
-  book.appendChild(c); rings(book);
+  const swap = label => { const b = document.createElement('button'); b.className = 'cvEdit cvSwap'; b.textContent = '⇄ ' + label; b.onclick = ev => { ev.stopPropagation(); coverSel = coverSel === 'n' ? 'd' : 'n'; render(); }; return b; };
+  if (spread || coverSel !== 'n') {
+    const c = coverEl('d'); c.setAttribute('role', 'button'); c.setAttribute('aria-label', 'Tagebuch aufschlagen');
+    c.onclick = () => openBook('d');
+    c.insertAdjacentHTML('beforeend', '<div class="open">Antippen zum Aufschlagen</div>');
+    const eb = document.createElement('button'); eb.className = 'cvEdit'; eb.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z"/></svg>Gestalten';
+    eb.onclick = ev => { ev.stopPropagation(); withPin(openEditor); };
+    c.appendChild(eb);
+    if (!spread) c.appendChild(swap('Notizbuch'));
+    book.appendChild(c); rings(book);
+  }
+  if (spread || coverSel === 'n') {
+    const n = coverEl('n'); n.setAttribute('role', 'button'); n.setAttribute('aria-label', 'Notizbuch aufschlagen');
+    n.onclick = () => openBook('n');
+    n.insertAdjacentHTML('beforeend', '<div class="open">Antippen zum Aufschlagen</div>');
+    if (!spread) { n.appendChild(swap('Tagebuch')); rings(book); }
+    else ringYs().forEach(y => { const r = document.createElement('div'); r.className = 'ring'; const th = Math.max(7, 16 * u); r.style.cssText = `left:${pageW - 31 * u}px;width:${31 * u + gutter * 0.1}px;top:${y * u - th / 2}px;height:${th}px`; book.appendChild(r); });
+    book.insertBefore(n, book.firstChild);
+  }
 }
 let unlocked = false;
-function openBook() { withPin(doOpen); }
+const curOf = {d: null, n: null}; // zuletzt aufgeschlagene Stelle je Buch
+function setBook(kind) {
+  if (kind === 'n' && !isNb(cur)) { curOf.d = cur; cur = curOf.n || nbLastKey(); }
+  else if (kind === 'd' && isNb(cur)) { curOf.n = cur; cur = curOf.d || todayKey(); }
+  active = cur;
+}
+function openBook(kind) { kind = kind === 'n' ? 'n' : 'd'; withPin(() => { setBook(kind); doOpen(); }); }
+async function switchBook() { // in der Leiste: zwischen Tagebuch und Notizbuch wechseln
+  if (busy || closed) return;
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  busy = true; setBook(isNb(cur) ? 'd' : 'n');
+  await Promise.all(visibleKeys().map(loadDay));
+  busy = false; render();
+  try { book.animate([{opacity: 0}, {opacity: 1}], {duration: 220}); } catch (e) {}
+}
 async function doOpen() {
   if (busy) return; busy = true;
+  if (isNb(cur)) { // Notizbuch: ohne Umblätter-Animation einblenden
+    closed = false; layout();
+    await Promise.all(visibleKeys().map(loadDay));
+    document.getElementById('app').removeAttribute('data-closed');
+    busy = false; relayout(true);
+    try { book.animate([{opacity: 0}, {opacity: 1}], {duration: 260}); } catch (e) {}
+    setTimeout(autoDrive, 4000); return;
+  }
   closed = false; layout(); const after = visibleKeys();
   closed = true; layout(); const ks = visibleKeys(); // Deckel an seiner Position aufklappen
   await Promise.all(ks.concat(after).map(loadDay));
@@ -1113,7 +1190,14 @@ function render() {
   if (zoom) desk.scrollTop = 0;
 }
 function updateLabel() {
-  const ks = visibleKeys(), a = dateOf(ks[0]), b = dateOf(ks[ks.length - 1]);
+  const ks = visibleKeys();
+  $('#bookBtn').title = isNb(cur) ? 'Zum Tagebuch' : 'Zum Notizbuch'; $('#bookBtn').setAttribute('aria-label', $('#bookBtn').title);
+  if (isNb(cur)) {
+    $('#label').textContent = 'Seite ' + nbNum(ks[0]) + (ks.length > 1 ? '–' + nbNum(ks[1]) : '');
+    $('#todayBtn').disabled = ks.includes(nbLastKey()); $('#todayBtn').title = 'Letzte beschriebene Seite'; return;
+  }
+  $('#todayBtn').title = 'Heute';
+  const a = dateOf(ks[0]), b = dateOf(ks[ks.length - 1]);
   $('#label').textContent = ks.length === 1 ? `${a.getDate()}. ${MOS[a.getMonth()]} ${String(a.getFullYear()).slice(2) === String(new Date().getFullYear()).slice(2) ? '' : a.getFullYear()}`.trim()
     : a.getMonth() === b.getMonth() ? `${a.getDate()}.–${b.getDate()}. ${MOS[a.getMonth()]}` : `${a.getDate()}. ${MOS[a.getMonth()]}–${b.getDate()}. ${MOS[b.getMonth()]}`;
   $('#todayBtn').disabled = ks.includes(todayKey());
@@ -1126,7 +1210,11 @@ async function go(dir) {
   busy = true;
   const old = visibleKeys();
   const step = spread ? 2 : 1;
-  const target = addDays(old[0], dir * step);
+  if (isNb(old[0])) {
+    if (dir < 0 && nbNum(old[0]) <= 1) { busy = false; return; }
+    if (dir > 0 && nbNum(old[old.length - 1]) > (settings.nbLast || 0)) { busy = false; toast('Hier geht es weiter, sobald du etwas geschrieben hast.'); return; }
+  }
+  const target = isNb(old[0]) ? nbKey(Math.max(1, nbNum(old[0]) + dir * step)) : addDays(old[0], dir * step);
   const tmp = cur; cur = target; const nw = visibleKeys(); cur = tmp;
   await Promise.all(nw.map(loadDay));
   await animate(old, nw, dir);
@@ -1135,6 +1223,7 @@ async function go(dir) {
 }
 async function jump(k) {
   if (busy) return;
+  if (isNb(k) !== isNb(cur)) { setBook(isNb(k) ? 'n' : 'd'); cur = active = k; await Promise.all(visibleKeys().map(loadDay)); render(); return; }
   const dir = k < cur ? -1 : 1;
   const tmp = cur; cur = k; const nw = visibleKeys(); cur = tmp;
   busy = true; await Promise.all(nw.map(loadDay));
@@ -1342,7 +1431,8 @@ $('#viewBtn').onclick = () => {
 $('#closeBtn').onclick = closeBook;
 $('#prev').onclick = () => go(-1);
 $('#next').onclick = () => go(1);
-$('#todayBtn').onclick = () => jump(todayKey());
+$('#todayBtn').onclick = () => jump(isNb(cur) ? nbLastKey() : todayKey());
+$('#bookBtn').onclick = switchBook;
 document.addEventListener('keydown', ev => {
   if (ev.target.closest && ev.target.closest('.tx,input')) return;
   if (!$('#pinVeil').hidden || !$('#edVeil').hidden || !$('#cropVeil').hidden) return;
