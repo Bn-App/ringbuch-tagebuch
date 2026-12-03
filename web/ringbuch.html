@@ -46,7 +46,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .nbcover.mir{border-radius:14px 4px 4px 14px;box-shadow:inset -6px 0 10px rgba(0,0,0,.25),0 18px 40px rgba(0,0,0,.4)}
 .nbcover.mir .band{right:auto;left:calc(var(--u)*90)}
 .nbcover.mir .plate{left:18%;right:14%}
-.nbcover.mir .open{right:auto;left:calc(var(--u)*150);text-align:left}
+.page.cover.nbcover.mir .cvEdit{left:auto;right:calc(var(--u)*90)}
+.page.cover.nbcover.mir .open{right:auto;left:calc(var(--u)*150);text-align:left}
 .cvSwap{left:auto;right:calc(var(--u)*60);bottom:auto;top:calc(var(--u)*55)}
 .nbdates{position:absolute;inset:0;pointer-events:none;z-index:2}
 .nbd{position:absolute;left:0;width:calc(var(--u)*86);text-align:right;font:700 calc(var(--u)*26)/calc(var(--u)*50) Caveat,cursive;color:var(--soft);white-space:nowrap}
@@ -552,7 +553,7 @@ function updateStoreNote() {
 
 /* ---------- Zustand ---------- */
 const saved = lsGet('settings'); if (saved) settings = {...settings, ...saved};
-function fixSettings() { const l = settings.lists || {}; settings.lists = {f: [].concat(l.f || []), k: [].concat(l.k || []), b: [].concat(l.b || [])}; settings.cover = {title: 'Mein Tagebuch', color: '#b4473a', sub: '', ...(settings.cover || {})}; settings.cover.stickers = Array.isArray(settings.cover.stickers) ? settings.cover.stickers : []; settings.drive = {on: false, last: '', files: [], folder: '', ...(settings.drive || {})}; }
+function fixSettings() { const l = settings.lists || {}; settings.lists = {f: [].concat(l.f || []), k: [].concat(l.k || []), b: [].concat(l.b || [])}; settings.cover = {title: 'Mein Tagebuch', color: '#b4473a', sub: '', ...(settings.cover || {})}; settings.cover.stickers = Array.isArray(settings.cover.stickers) ? settings.cover.stickers : []; settings.nbCover = {title: 'Mein Notizbuch', color: '#2f5d8a', sub: '', ...(settings.nbCover || {})}; settings.nbCover.stickers = Array.isArray(settings.nbCover.stickers) ? settings.nbCover.stickers : []; settings.drive = {on: false, last: '', files: [], folder: '', ...(settings.drive || {})}; }
 fixSettings();
 let cur = todayKey();        // ein Tag auf der sichtbaren Seite / Doppelseite
 let spread = true, pageW = 400, pageH = 580, gutter = 40, u = .4;
@@ -1090,11 +1091,12 @@ function coverEl(kind) {
   const nb = kind === 'n', mir = nb && spread; // Notizbuch liegt links: Deckel gespiegelt, Lochung rechts
   const c = document.createElement('div');
   c.className = 'page cover' + (nb ? ' nbcover' : '') + (mir ? ' mir' : '');
-  c.style.cssText = `left:${slotX(spread ? (nb ? 'L' : 'R') : 'S')}px;width:${pageW}px;height:${pageH}px;--u:${u}px;--board:${nb ? NB_COLOR : settings.cover.color}`;
+  const cvr = nb ? settings.nbCover : settings.cover;
+  c.style.cssText = `left:${slotX(spread ? (nb ? 'L' : 'R') : 'S')}px;width:${pageW}px;height:${pageH}px;--u:${u}px;--board:${cvr.color || (nb ? NB_COLOR : '#b4473a')}`;
   c.innerHTML = `<div class="band"></div><div class="plate"><b></b><small></small></div>`;
-  c.querySelector('.plate b').textContent = nb ? 'Mein Notizbuch' : settings.cover.title || 'Mein Tagebuch';
-  c.querySelector('.plate small').textContent = nb ? (settings.nbLast ? settings.nbLast + (settings.nbLast === 1 ? ' Seite' : ' Seiten') : '') : settings.cover.sub || '';
-  if (!nb) settings.cover.stickers.forEach(st => c.appendChild(stickerEl(st)));
+  c.querySelector('.plate b').textContent = cvr.title || (nb ? 'Mein Notizbuch' : 'Mein Tagebuch');
+  c.querySelector('.plate small').textContent = cvr.sub || '';
+  cvr.stickers.forEach(st => c.appendChild(stickerEl(st)));
   ringYs().forEach(y => { const h = document.createElement('div'); h.className = 'hole'; h.style.left = (mir ? 954 : 16) * u + 'px'; h.style.top = (y - 15) * u + 'px'; c.appendChild(h); });
   return c;
 }
@@ -1123,6 +1125,9 @@ function renderCover() {
     const n = coverEl('n'); n.setAttribute('role', 'button'); n.setAttribute('aria-label', 'Notizbuch aufschlagen');
     n.onclick = () => openBook('n');
     n.insertAdjacentHTML('beforeend', '<div class="open">Antippen zum Aufschlagen</div>');
+    const nbe = document.createElement('button'); nbe.className = 'cvEdit'; nbe.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z"/></svg>Gestalten';
+    nbe.onclick = ev => { ev.stopPropagation(); withPin(() => openEditor('n')); };
+    n.appendChild(nbe);
     if (!spread) { n.appendChild(swap('Tagebuch')); rings(book); }
     else ringYs().forEach(y => { const r = document.createElement('div'); r.className = 'ring'; const th = Math.max(7, 16 * u); r.style.cssText = `left:${pageW - 31 * u}px;width:${31 * u + gutter * 0.1}px;top:${y * u - th / 2}px;height:${th}px`; book.appendChild(r); });
     book.insertBefore(n, book.firstChild);
@@ -1687,11 +1692,15 @@ $('#bioSet').onclick = bioSetup;
 /* ---------- Deckel gestalten ---------- */
 const BOARDS = ['#b4473a', '#2c5e6c', '#253b63', '#2f6b45', '#d9a334', '#d97a8f', '#8a7bc8', '#222428', '#a77b52', '#ece6d6', '#e8643c', '#5aa7a0'];
 let edSel = null, edU = 1, coverT;
-const cv = () => settings.cover;
+let edKind = 'd'; // welcher Deckel: Tagebuch oder Notizbuch
+const cv = () => edKind === 'n' ? settings.nbCover : settings.cover;
 async function delAsset(id) { try { const as = await window.claude.use('assets'); as && await as.delete(id); } catch (e) {} }
 function saveCover() { clearTimeout(coverT); coverT = setTimeout(saveSettings, 500); }
-function openEditor() {
+function openEditor(kind) {
+  edKind = kind === 'n' ? 'n' : 'd';
   cropTarget = null;
+  $('#edVeil h2').textContent = edKind === 'n' ? 'Deckel vom Notizbuch' : 'Deckel vom Tagebuch';
+  $('#cvTitle').placeholder = edKind === 'n' ? 'Mein Notizbuch' : 'Mein Tagebuch';
   $('#cvTitle').value = cv().title || ''; $('#cvSub').value = cv().sub || '';
   $('#boards').innerHTML = BOARDS.map(c => `<button style="background:${c}" data-c="${c}" aria-label="Farbe ${c}" aria-pressed="${c === cv().color}"></button>`).join('');
   edSel = null; $('#edVeil').hidden = false; document.querySelector('.ed').scrollTop = 0; drawStage();
@@ -1701,7 +1710,7 @@ function drawStage() {
   const asp = pageH / pageW || 1.45, pw = Math.min(W - 40, (H - 30) / asp);
   const keep = {u, pageW, pageH, spread};
   u = pw / 1000; pageW = pw; pageH = pw * asp; spread = false;
-  const c = coverEl(); edU = u;
+  const c = coverEl(edKind); edU = u;
   c.style.left = (W - pw) / 2 + 'px'; c.style.top = (H - pageH) / 2 + 'px';
   ({u, pageW, pageH, spread} = keep);
   st.innerHTML = ''; st.appendChild(c); c.classList.add('stkedit');
