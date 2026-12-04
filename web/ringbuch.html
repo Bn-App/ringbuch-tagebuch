@@ -251,6 +251,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:#1d4450}
 #padGrid button.on{outline:3px solid #f2c230}
 #padGrid img{width:100%;aspect-ratio:1;object-fit:contain;background:#fff}
 #padGrid .new{background:rgba(255,255,255,.12);color:var(--barink);font-size:15px;justify-content:center;min-height:120px}
+#padGrades .ib{min-width:32px;padding:0 5px}
 #padDel.warn{background:#d0453b;color:#fff}
 </style>
 
@@ -397,7 +398,8 @@ input[type=checkbox]{width:22px;height:22px;accent-color:#1d4450}
     <div class="pg">
       <button class="ib" id="padColor" title="Farbe" aria-label="Farbe wählen"><span class="psw"></span></button>
       <label class="prange" title="Größe"><span id="padSzDot"></span><input type="range" id="padSize" min="1" max="120" aria-label="Größe"></label>
-      <label class="prange" title="Deckkraft">◐<input type="range" id="padAlpha" min="5" max="100" aria-label="Deckkraft"></label>
+      <div class="pg" id="padGrades" hidden title="Härtegrad"><button class="ib txt" data-g="2H" aria-label="Härte 2H">2H</button><button class="ib txt" data-g="HB" aria-label="Härte HB">HB</button><button class="ib txt" data-g="2B" aria-label="Härte 2B">2B</button><button class="ib txt" data-g="4B" aria-label="Härte 4B">4B</button><button class="ib txt" data-g="6B" aria-label="Härte 6B">6B</button></div>
+      <label class="prange" id="padAlphaBox" title="Deckkraft"><span id="padAlphaIc">◐</span><input type="range" id="padAlpha" min="5" max="100" aria-label="Deckkraft"></label>
     </div>
   </div>
   <div id="padPal" class="pop" hidden></div>
@@ -2092,13 +2094,14 @@ const PAD_COLORS = ['#000000', '#4a4a4a', '#8c8c8c', '#c8c8c8', '#ffffff', '#233
   '#253b63', '#2a6fdb', '#7fb3f5', '#8a4fc8', '#c49ce8', '#a8326e', '#d97a8f', '#ff9ec4', '#ffd6e0', '#e9f1ff'];
 const PAD_TOOLS = [
   {id: 'pan', n: 'Verschieben', svg: 'hand'}, {id: 'pen', n: 'Stift', svg: 'pen'}, {id: 'pencil', n: 'Bleistift', i: '✏️'},
+  {id: 'cpencil', n: 'Buntstift', i: '<svg viewBox="0 0 24 24"><path d="M4 20l1.5-5.5L16 4l4 4L9.5 18.5z" fill="currentColor" stroke="#fff" stroke-width="1.2"/></svg>'},
   {id: 'brush', n: 'Pinsel', i: '🖌️'}, {id: 'water', n: 'Wasserfarbe', i: '💧'}, {id: 'crayon', n: 'Wachsmalstift', i: '🖍️'},
-  {id: 'marker', n: 'Textmarker', svg: 'marker'}, {id: 'spray', n: 'Sprühdose', i: '💨'}, {id: 'fill', n: 'Farbeimer', i: '🪣'},
+  {id: 'marker', n: 'Textmarker', svg: 'marker'}, {id: 'spray', n: 'Sprühdose', i: '💨'}, {id: 'smudge', n: 'Wischer (verwischen)', i: '👆'}, {id: 'fill', n: 'Farbeimer', i: '🪣'},
   {id: 'line', n: 'Linie', i: '╱'}, {id: 'rect', n: 'Rechteck', i: '▭'}, {id: 'ellipse', n: 'Kreis', i: '◯'},
   {id: 'picker', n: 'Farbe aufnehmen', i: '🎯'}, {id: 'eraser', n: 'Radierer', svg: 'eraser'}];
-const PAD_DEF = {pen: [5, 100], pencil: [3, 80], brush: [18, 100], water: [40, 35], crayon: [14, 100], marker: [26, 40], spray: [40, 100], fill: [0, 100], line: [6, 100], rect: [6, 100], ellipse: [6, 100], eraser: [30, 100]};
+const PAD_DEF = {pen: [5, 100], pencil: [4, 65], cpencil: [6, 70], smudge: [24, 50], brush: [18, 100], water: [40, 35], crayon: [14, 100], marker: [26, 40], spray: [40, 100], fill: [0, 100], line: [6, 100], rect: [6, 100], ellipse: [6, 100], eraser: [30, 100]};
 let padIdx = lsGet('pad') || {sheets: [], cur: null, updated: 0};
-let padSet = Object.assign({tool: 'pen', color: '#23324a', sz: {}, al: {}}, lsGet('padset') || {});
+let padSet = Object.assign({tool: 'pen', color: '#23324a', grade: 'HB', sz: {}, al: {}}, lsGet('padset') || {});
 let padSheet = null, padUndo = [], padRedo = [], padView = {s: 1, tx: 0, ty: 0, fit: 1}, padPenUsed = false;
 let padSaving = false, padDirty = false, padSaveT = null, padPrevTool = 'pen';
 const padCv = $('#padCv'), padTmp = $('#padTmp'), padStage = $('#padStage'), padSheetEl = $('#padSheet');
@@ -2130,7 +2133,7 @@ function padTarget() { // Notizbuchseite, auf die eingeklebt wird
 async function openPad() {
   closeRing(); hideDel(); $('#palette').hidden = true;
   $('#pad').hidden = false; $('#padGrid').hidden = true;
-  padBuildTools();
+  padBuildTools(); if (!padSheetEl.style.backgroundImage) padPaperBg();
   let sh = padIdx.sheets.find(s => s.id === padIdx.cur) || padIdx.sheets[padIdx.sheets.length - 1];
   if (!sh) sh = padNewSheet();
   await padLoad(sh);
@@ -2191,7 +2194,12 @@ function padSyncTool() {
   $('#padColor .psw').style.background = padSet.color;
   document.querySelectorAll('#padPal .psw').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === padSet.color));
   const noSz = t === 'fill' || t === 'pan' || t === 'picker';
-  $('#padSize').disabled = noSz; $('#padAlpha').disabled = t === 'pan' || t === 'picker' || t === 'eraser';
+  $('#padSize').disabled = noSz; $('#padAlpha').disabled = t === 'pan' || t === 'picker';
+  $('#padAlphaBox').title = t === 'pencil' || t === 'cpencil' ? 'Druck' : t === 'smudge' || t === 'eraser' ? 'Stärke' : 'Deckkraft';
+  $('#padAlphaIc').textContent = t === 'pencil' || t === 'cpencil' ? 'Druck' : t === 'smudge' || t === 'eraser' ? 'Stärke' : '◐';
+  $('#padGrades').hidden = t !== 'pencil';
+  document.querySelectorAll('#padGrades [data-g]').forEach(b => b.setAttribute('aria-pressed', b.dataset.g === padSet.grade));
+  const cp = document.querySelector('[data-pt="cpencil"]'); if (cp) cp.style.color = padSet.color;
   $('#padSize').value = padSz(t); $('#padAlpha').value = Math.round(padAl(t) * 100);
   const px = Math.max(2, Math.min(26, padSz(t) * padView.s)); const dot = $('#padSzDot');
   dot.style.width = dot.style.height = px + 'px'; dot.style.color = padSet.color; dot.style.opacity = noSz ? .3 : padAl(t);
@@ -2215,9 +2223,16 @@ function padZoomAt(cx, cy, s) {
   const px = (cx - padView.tx) / padView.s, py = (cy - padView.ty) / padView.s;
   padView.s = s; padView.tx = cx - px * s; padView.ty = cy - py * s; padApply();
 }
+function padTilt(ev) { // 0 = senkrecht/normal gehalten, 1 = ganz flach (zum Schattieren)
+  if (ev.pointerType !== 'pen') return 0;
+  let t = 0;
+  if (typeof ev.altitudeAngle === 'number' && ev.altitudeAngle > 0 && ev.altitudeAngle < Math.PI / 2) t = 1 - ev.altitudeAngle / (Math.PI / 2);
+  else if (ev.tiltX || ev.tiltY) t = Math.max(Math.abs(ev.tiltX || 0), Math.abs(ev.tiltY || 0)) / 90;
+  return Math.max(0, Math.min(1, (t - 0.35) / 0.45));
+}
 function padPt(ev) {
   const r = padStage.getBoundingClientRect();
-  return {x: (ev.clientX - r.left - padView.tx) / padView.s, y: (ev.clientY - r.top - padView.ty) / padView.s, p: ev.pointerType === 'pen' && ev.pressure > 0 ? ev.pressure : 0.5, pen: ev.pointerType === 'pen', t: ev.timeStamp || Date.now()};
+  return {x: (ev.clientX - r.left - padView.tx) / padView.s, y: (ev.clientY - r.top - padView.ty) / padView.s, p: ev.pointerType === 'pen' && ev.pressure > 0 ? ev.pressure : 0.5, pen: ev.pointerType === 'pen', t: ev.timeStamp || Date.now(), tl: padTilt(ev)};
 }
 
 /* Malen */
@@ -2254,11 +2269,13 @@ function padWidth(op, a, b) {
   return op.sz * op.w;
 }
 function padSeg(op, a, b) {
+  if (op.t === 'pencil' || op.t === 'cpencil') { padGraphite(op, a, b); return; }
+  if (op.t === 'smudge') { padSmudge(op, a, b); return; }
   const t = op.t, w = padWidth(op, a, b), c = t === 'eraser' ? pctx : tctx;
   c.save(); c.fillStyle = c.strokeStyle = op.color; c.lineCap = c.lineJoin = 'round';
   const d = Math.hypot(b.x - a.x, b.y - a.y);
   if (t === 'pen' || t === 'marker' || t === 'water' || t === 'eraser') {
-    if (t === 'eraser') { c.globalCompositeOperation = 'destination-out'; c.strokeStyle = '#000'; }
+    if (t === 'eraser') { c.globalCompositeOperation = 'destination-out'; c.strokeStyle = '#000'; c.globalAlpha = padAl('eraser'); }
     if (t === 'marker') c.lineCap = c.lineJoin = 'square';
     if (t === 'water') { c.shadowColor = op.color; c.shadowBlur = w * 0.6; }
     c.lineWidth = w; c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x + (d ? 0 : 0.01), b.y); c.stroke();
@@ -2267,13 +2284,6 @@ function padSeg(op, a, b) {
     const w0 = op.lastW || w, n = Math.max(1, Math.ceil(d / Math.max(0.6, w * 0.12)));
     for (let i = 1; i <= n; i++) { const f = i / n, r = (w0 + (w - w0) * f) / 2; c.beginPath(); c.arc(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, Math.max(0.5, r), 0, 7); c.fill(); }
     op.lastW = w; padBB(op, b.x, b.y, w / 2 + 3);
-  } else if (t === 'pencil') {
-    const r = Math.max(0.8, w / 2), n = Math.max(1, Math.ceil(d));
-    for (let i = 0; i < n; i++) {
-      const f = i / n, x = a.x + (b.x - a.x) * f, y = a.y + (b.y - a.y) * f;
-      for (let j = 0; j < Math.ceil(r * 2); j++) { const ang = Math.random() * 6.283, rr = Math.random() * r; c.globalAlpha = 0.25 + Math.random() * 0.55; c.fillRect(x + Math.cos(ang) * rr, y + Math.sin(ang) * rr, 1.1, 1.1); }
-    }
-    padBB(op, b.x, b.y, r + 3);
   } else if (t === 'crayon') {
     const r = Math.max(1, w / 2), n = Math.max(1, Math.ceil(d / 2)), k = Math.ceil(r * r * 0.9);
     for (let i = 0; i < n; i++) {
@@ -2308,10 +2318,11 @@ function padRect(bb) {
   const x = Math.max(0, Math.floor(bb.x0)), y = Math.max(0, Math.floor(bb.y0));
   return {x, y, w: Math.min(padCv.width, Math.ceil(bb.x1)) - x, h: Math.min(padCv.height, Math.ceil(bb.y1)) - y};
 }
+const PAD_DIRECT = ['eraser', 'pencil', 'cpencil', 'smudge']; // malen direkt aufs Blatt (nicht über die Zwischenebene)
 function padEnd() {
   const op = padOp; if (!op) return; padOp = null;
   clearInterval(op.timer);
-  if (op.t !== 'eraser') {
+  if (!PAD_DIRECT.includes(op.t)) {
     pctx.save(); pctx.globalAlpha = padAl(op.t); if (op.t === 'marker') pctx.globalCompositeOperation = 'multiply';
     pctx.drawImage(padTmp, 0, 0); pctx.restore();
     tctx.clearRect(0, 0, padTmp.width, padTmp.height);
@@ -2321,7 +2332,7 @@ function padEnd() {
 function padAbort() { // zweiter Finger: angefangenen Strich verwerfen
   const op = padOp; if (!op) return; padOp = null; clearInterval(op.timer);
   tctx.clearRect(0, 0, padTmp.width, padTmp.height);
-  if (op.t === 'eraser') { const r = padRect(op.bb); if (r.w > 0 && r.h > 0) pctx.putImageData(bctx.getImageData(r.x, r.y, r.w, r.h), r.x, r.y); }
+  if (PAD_DIRECT.includes(op.t)) { const r = padRect(op.bb); if (r.w > 0 && r.h > 0) pctx.putImageData(bctx.getImageData(r.x, r.y, r.w, r.h), r.x, r.y); }
 }
 function padCommit(r) {
   if (!(r.w > 0 && r.h > 0)) return;
@@ -2379,6 +2390,94 @@ function padFill(p) {
   const r = {x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1};
   pctx.putImageData(img, 0, 0, r.x, r.y, r.w, r.h);
   padCommit(r);
+}
+
+/* Bleistift-Simulation: Graphit bleibt am Papierkorn hängen. Druck = wie tief in die Körnung, Härtegrad = Ton, Breite und
+   wie dunkel es höchstens wird; mehrere Schichten dunkeln nach, schnelle Striche bleiben heller, schräg gehaltener S Pen schattiert breit. */
+const PAD_GRADES = {
+  '2H': {w: .8, max: .42, lvl: .5, tone: [112, 116, 124]},
+  'HB': {w: 1, max: .66, lvl: .62, tone: [66, 68, 74]},
+  '2B': {w: 1.15, max: .8, lvl: .72, tone: [48, 49, 54]},
+  '4B': {w: 1.35, max: .9, lvl: .82, tone: [36, 36, 40]},
+  '6B': {w: 1.6, max: .97, lvl: .92, tone: [24, 24, 27]}};
+let padGrain = null;
+function padGrainTex() { // kachelbares Papierkorn 256×256, Werte gleichverteilt 0..1
+  if (padGrain) return padGrain;
+  const N = 256, g = new Float32Array(N * N);
+  [[32, .06], [8, .14], [4, .22], [2, .3], [1, .28]].forEach(([cell, amp]) => {
+    const m = N / cell, r = new Float32Array(m * m).map(() => Math.random()), sm = t => t * t * (3 - 2 * t);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const gx = x / cell, gy = y / cell, x0 = Math.floor(gx), y0 = Math.floor(gy), fx = sm(gx - x0), fy = sm(gy - y0);
+      const v = (i, j) => r[((j % m + m) % m) * m + ((i % m + m) % m)];
+      const top = v(x0, y0) + (v(x0 + 1, y0) - v(x0, y0)) * fx, bot = v(x0, y0 + 1) + (v(x0 + 1, y0 + 1) - v(x0, y0 + 1)) * fx;
+      g[y * N + x] += (top + (bot - top) * fy) * amp;
+    }
+  });
+  const idx = Array.from(g.keys()).sort((a, b) => g[a] - g[b]); // auf Gleichverteilung bringen
+  idx.forEach((i, k) => { g[i] = k / (N * N); });
+  return padGrain = g;
+}
+function padPaperBg() { // ganz leichte Papierstruktur, passend zum Korn
+  const g = padGrainTex(), c = document.createElement('canvas'); c.width = c.height = 256;
+  const x = c.getContext('2d'), im = x.createImageData(256, 256);
+  for (let i = 0; i < g.length; i++) { const v = 255 - Math.round((1 - g[i]) * 7); im.data[i * 4] = v; im.data[i * 4 + 1] = v; im.data[i * 4 + 2] = v - 2; im.data[i * 4 + 3] = 255; }
+  x.putImageData(im, 0, 0); padSheetEl.style.backgroundImage = 'url(' + c.toDataURL() + ')'; padSheetEl.style.backgroundSize = '256px 256px';
+}
+function padRegion(a, b, r) {
+  const x = Math.max(0, Math.floor(Math.min(a.x, b.x) - r - 2)), y = Math.max(0, Math.floor(Math.min(a.y, b.y) - r - 2));
+  const w = Math.min(padCv.width, Math.ceil(Math.max(a.x, b.x) + r + 2)) - x, h = Math.min(padCv.height, Math.ceil(Math.max(a.y, b.y) + r + 2)) - y;
+  return w > 0 && h > 0 ? {x, y, w, h} : null;
+}
+function padHexRgb(h) { h = h.replace('#', ''); return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]; }
+function padGraphite(op, a, b) {
+  const tex = padGrainTex(), col = op.t === 'cpencil';
+  const G = col ? {w: 1.1, max: .9, lvl: .7, tone: padHexRgb(op.color)} : PAD_GRADES[padSet.grade] || PAD_GRADES.HB;
+  const sl = padAl(op.t), P = b.pen ? Math.min(1, b.p * 1.3) * (0.35 + 0.65 * sl) : sl;
+  const v = Math.hypot(b.x - a.x, b.y - a.y) / Math.max(1, b.t - a.t) * padView.s;
+  op.sp = (op.sp || 1) * 0.7 + Math.max(0.7, Math.min(1, 1.15 - v * 0.15)) * 0.3; // schnell = heller
+  const tf = b.tl || 0, r = Math.max(0.7, op.sz / 2 * G.w * (0.7 + 0.5 * P) * (1 + 2.5 * tf));
+  const L = G.lvl * (0.4 + 0.75 * P) * op.sp * (1 - 0.3 * tf), flow = 0.24 * (0.45 + P);
+  const R = padRegion(a, b, r); if (!R) return;
+  const img = pctx.getImageData(R.x, R.y, R.w, R.h), D = img.data, [tr, tg, tb] = G.tone;
+  const tl = (0.3 * tr + 0.59 * tg + 0.11 * tb) / 255, tDark = Math.max(0.15, 1 - tl);
+  const d = Math.hypot(b.x - a.x, b.y - a.y), n = d ? Math.max(1, Math.ceil(d / Math.max(0.5, r * 0.35))) : 1;
+  for (let k = d ? 1 : 0; k <= (d ? n : 0); k++) {
+    const f = d ? k / n : 1, cx = a.x + (b.x - a.x) * f, cy = a.y + (b.y - a.y) * f;
+    const yA = Math.max(R.y, Math.floor(cy - r)), yB = Math.min(R.y + R.h - 1, Math.ceil(cy + r)), xA = Math.max(R.x, Math.floor(cx - r)), xB = Math.min(R.x + R.w - 1, Math.ceil(cx + r));
+    for (let y = yA; y <= yB; y++) for (let x = xA; x <= xB; x++) {
+      const dd = ((x + .5 - cx) ** 2 + (y + .5 - cy) ** 2) / (r * r); if (dd > 1) continue;
+      const cov = (L - tex[(x & 255) | ((y & 255) << 8)]) / 0.16; if (cov <= 0) continue;
+      const i = ((y - R.y) * R.w + (x - R.x)) * 4, A = D[i + 3] / 255;
+      const lum = (0.3 * D[i] + 0.59 * D[i + 1] + 0.11 * D[i + 2]) / 255, dens = A * Math.max(0, 1 - lum) / tDark;
+      const eff = flow * (1 - dd) * Math.min(1, cov) * Math.max(0, G.max - (col ? A : dens)) / G.max;
+      if (eff < 0.002) continue;
+      const oa = eff + A * (1 - eff);
+      D[i] = (tr * eff + D[i] * A * (1 - eff)) / oa; D[i + 1] = (tg * eff + D[i + 1] * A * (1 - eff)) / oa; D[i + 2] = (tb * eff + D[i + 2] * A * (1 - eff)) / oa; D[i + 3] = oa * 255;
+    }
+  }
+  pctx.putImageData(img, R.x, R.y); padBB(op, a.x, a.y, r + 2); padBB(op, b.x, b.y, r + 2);
+}
+function padSmudge(op, a, b) { // Wischer: nimmt Farbe auf und zieht sie weiter, wie ein Finger auf Graphit
+  const r = Math.max(2, op.sz / 2), Rr = Math.ceil(r), Dm = 2 * Rr + 1, s = padAl('smudge') * (b.pen ? 0.5 + b.p : 1) * 0.5;
+  const R = padRegion(a, b, Rr + 1); if (!R) return;
+  const img = pctx.getImageData(R.x, R.y, R.w, R.h), D = img.data;
+  const at = (x, y) => x < R.x || y < R.y || x >= R.x + R.w || y >= R.y + R.h ? -1 : ((y - R.y) * R.w + (x - R.x)) * 4;
+  const sample = (cx, cy) => { const buf = new Float32Array(Dm * Dm * 4); for (let oy = -Rr; oy <= Rr; oy++) for (let ox = -Rr; ox <= Rr; ox++) { const i = at(Math.round(cx) + ox, Math.round(cy) + oy), j = ((oy + Rr) * Dm + ox + Rr) * 4; if (i < 0) continue; const A = D[i + 3] / 255; buf[j] = D[i] * A; buf[j + 1] = D[i + 1] * A; buf[j + 2] = D[i + 2] * A; buf[j + 3] = A; } return buf; };
+  if (!op.buf) { op.buf = sample(a.x, a.y); if (a === b) return; }
+  const d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.max(1, Math.ceil(d / Math.max(1, r * 0.25))), B = op.buf;
+  for (let k = 1; k <= n; k++) {
+    const cx = Math.round(a.x + (b.x - a.x) * k / n), cy = Math.round(a.y + (b.y - a.y) * k / n);
+    for (let oy = -Rr; oy <= Rr; oy++) for (let ox = -Rr; ox <= Rr; ox++) {
+      const dd = (ox * ox + oy * oy) / (r * r); if (dd > 1) continue;
+      const i = at(cx + ox, cy + oy); if (i < 0) continue;
+      const j = ((oy + Rr) * Dm + ox + Rr) * 4, w = s * (1 - dd), A = D[i + 3] / 255;
+      const p0 = D[i] * A, p1 = D[i + 1] * A, p2 = D[i + 2] * A;
+      const n0 = p0 + (B[j] - p0) * w, n1 = p1 + (B[j + 1] - p1) * w, n2 = p2 + (B[j + 2] - p2) * w, na = A + (B[j + 3] - A) * w;
+      B[j] += (p0 - B[j]) * 0.3; B[j + 1] += (p1 - B[j + 1]) * 0.3; B[j + 2] += (p2 - B[j + 2]) * 0.3; B[j + 3] += (A - B[j + 3]) * 0.3;
+      if (na > 0.001) { D[i] = n0 / na; D[i + 1] = n1 / na; D[i + 2] = n2 / na; } D[i + 3] = na * 255;
+    }
+  }
+  pctx.putImageData(img, R.x, R.y); padBB(op, a.x, a.y, Rr + 2); padBB(op, b.x, b.y, Rr + 2);
 }
 
 /* Finger, Stift und Maus: ein Finger malt, zwei Finger zoomen und verschieben */
@@ -2545,6 +2644,7 @@ $('#padPal').addEventListener('click', ev => {
   padSaveSet(); padSyncTool(); $('#padPal').hidden = true;
 });
 $('#padPal').addEventListener('input', ev => { if (ev.target.id === 'padCustom') { padSet.color = ev.target.value; padSaveSet(); padSyncTool(); } });
+$('#padGrades').addEventListener('click', ev => { const b = ev.target.closest('[data-g]'); if (b) { padSet.grade = b.dataset.g; padSaveSet(); padSyncTool(); } });
 $('#padSize').oninput = () => { padSet.sz[padSet.tool] = +$('#padSize').value; padSaveSet(); padSyncTool(); };
 $('#padAlpha').oninput = () => { padSet.al[padSet.tool] = +$('#padAlpha').value; padSaveSet(); padSyncTool(); };
 addEventListener('resize', () => { if (!$('#pad').hidden && padSheet) padFitView(); });
