@@ -225,6 +225,14 @@ ProGuard-Regel nicht vergessen: `-keepclassmembers class de.ringbuch.bridge.Nati
 - Ändern/Löschen wie im Tagebuch: am Schreibtag und am Tag danach.
 - Blättern nach vorn bis eine Doppelseite hinter die letzte beschriebene Seite (`settings.nbLast`).
 
+## 8b. Zeichenblock (aus dem Notizbuch)
+- Öffnet sich über dem Notizbuch (Knopf in der Leiste oder Ringmenü, nur im Notizbuch). Weißes Blatt ohne Linien, Hoch- oder Querformat je nach Bildschirm.
+- Blätter werden gesammelt (Übersicht mit Vorschaubildern, Blättern, neues Blatt, Blatt löschen mit Doppeltipp).
+- Werkzeuge: Verschieben, Stift, Bleistift, Pinsel, Wasserfarbe, Wachsmalstift, Textmarker, Sprühdose, Farbeimer, Linie, Rechteck, Kreis, Farbe aufnehmen, Radierer; 30 Farben plus eigene Farbe, Größe und Deckkraft je Werkzeug, Rückgängig/Wiederholen.
+- Ein Finger malt, zwei Finger zoomen und verschieben. Mit S Pen malt nur der Stift, der Finger verschiebt.
+- Speicherung: Bild je Blatt als Asset (App) bzw. lokal (Browser), Liste der Blätter im Dokument `data/users/<uid>/pad`. Damit in der Drive-Sicherung enthalten.
+- „Einkleben" legt die Zeichnung ohne leeren Rand als Sticker auf die aktuelle Notizbuchseite (mit Datumsstempel).
+
 ## 9. Meilensteine
 
 1. **M1 Hülle:** Projekt, WebView mit `ringbuch.html`, Shim mit lokalem Speicher, Fotoauswahl, Zurück-Taste. Erste signierte Release-APK über den Workflow (`v0.1.0`) und Installation auf dem Fold.

@@ -221,6 +221,37 @@ input[type=checkbox]{width:22px;height:22px;accent-color:#1d4450}
 .wide{display:none}
 }
 @media (prefers-reduced-motion:reduce){.leaf{transition-duration:.01s}}
+/* Zeichenblock */
+#pad{position:fixed;inset:0;z-index:19;background:var(--cover);display:flex;flex-direction:column;color:var(--barink)}
+#pad[hidden]{display:none}
+#pad .pbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 8px;background:var(--bar);padding:6px max(10px,var(--safe-right,env(safe-area-inset-right,0px))) 6px max(10px,var(--safe-left,env(safe-area-inset-left,0px)));position:relative;z-index:2}
+#pad .pbar.top{padding-top:calc(6px + var(--safe-top,env(safe-area-inset-top,0px)))}
+#pad .pbar.bot{padding-bottom:calc(6px + var(--safe-bottom,env(safe-area-inset-bottom,0px)))}
+#pad .pg{display:flex;align-items:center;gap:5px;flex-wrap:wrap;justify-content:center}
+#pad .ib{font-size:17px;line-height:1}
+#pad .ib.txt{font-size:13px}
+#padLabel{min-width:8.5em;text-align:center;font-weight:800;font-size:13px}
+#padStage{flex:1;position:relative;overflow:hidden;touch-action:none;background:radial-gradient(circle at 50% 40%,var(--cover2),var(--cover));-webkit-user-select:none;user-select:none}
+#padSheet{position:absolute;left:0;top:0;transform-origin:0 0;background:#fff;box-shadow:0 6px 30px rgba(0,0,0,.4)}
+#padSheet canvas{position:absolute;left:0;top:0;width:100%;height:100%}
+#padTmp{pointer-events:none}
+#padSheet .spiral{position:absolute;left:3%;right:3%;top:-14px;height:28px;background:repeating-linear-gradient(90deg,transparent 0 10px,#9aa5ae 10px 13px,#e4e9ed 13px 17px,#7b8792 17px 20px,transparent 20px 34px);pointer-events:none}
+#padColor .psw{width:22px;height:22px;border-radius:50%;box-shadow:0 0 0 2px rgba(255,255,255,.85)}
+#padPal{grid-template-columns:repeat(5,auto)}
+#padPal .psw{width:30px;height:30px;border-radius:50%;border:3px solid transparent;box-shadow:0 0 0 1px rgba(255,255,255,.4)}
+#padPal .psw[aria-pressed=true]{border-color:var(--barink)}
+#padPal label{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:700;font-size:13px}
+#padPal input[type=color]{width:44px;height:30px;border:0;padding:0;background:none}
+.prange{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:800}
+.prange input{width:96px}
+#padSzDot{display:inline-block;border-radius:50%;background:currentColor;min-width:2px;min-height:2px}
+#padGrid{position:absolute;inset:0;z-index:3;overflow:auto;background:rgba(10,30,36,.88);padding:16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:14px;align-content:start}
+#padGrid[hidden]{display:none}
+#padGrid button{background:#fff;border-radius:8px;padding:6px;display:flex;flex-direction:column;align-items:center;gap:4px;color:#23324a;font-weight:800;font-size:12px;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+#padGrid button.on{outline:3px solid #f2c230}
+#padGrid img{width:100%;aspect-ratio:1;object-fit:contain;background:#fff}
+#padGrid .new{background:rgba(255,255,255,.12);color:var(--barink);font-size:15px;justify-content:center;min-height:120px}
+#padDel.warn{background:#d0453b;color:#fff}
 </style>
 
 <div id="app" data-closed>
@@ -231,6 +262,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:#1d4450}
       <button class="ib" id="next" aria-label="Weiterblättern"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
       <button class="ib" id="todayBtn" title="Heute" aria-label="Zu heute springen"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/><circle cx="12" cy="15" r="1.6" fill="currentColor"/></svg></button>
       <button class="ib" id="bookBtn" title="Zum Notizbuch" aria-label="Zum Notizbuch"><svg viewBox="0 0 24 24"><path d="M6 4h11a2 2 0 012 2v14H8a2 2 0 01-2-2z"/><path d="M6 16a2 2 0 012-2h11M10 8h5"/></svg></button>
+      <button class="ib" id="padBtn" title="Zeichenblock" aria-label="Zeichenblock öffnen" hidden><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18c1.2 0 1.8-.9 1.8-1.8 0-1.3-1-1.6-1-2.7 0-1 .8-1.8 1.8-1.8H17a4 4 0 004-4C21 6.4 17 3 12 3z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10" cy="7" r="1.2"/><circle cx="15" cy="7" r="1.2"/></svg></button>
     </div>
     <div class="grp" id="tools">
       <button class="ib" data-tool="hand" title="Blättern" aria-label="Blättern"><svg viewBox="0 0 24 24"><path d="M8 13V5.5a1.5 1.5 0 013 0V11m0-1.5v-2a1.5 1.5 0 013 0V11m0-1a1.5 1.5 0 013 0v4.5a6.5 6.5 0 01-6.5 6.5h-.3a6 6 0 01-4.6-2.2L4.3 15.6a1.6 1.6 0 012.4-2.1L8 15"/></svg></button>
@@ -337,6 +369,38 @@ input[type=checkbox]{width:22px;height:22px;accent-color:#1d4450}
     <div class="keys" id="keys"></div>
     <div class="row" style="justify-content:center;margin-top:14px"><button class="btn" id="pinCancel">Abbrechen</button></div>
   </div>
+</div>
+<div id="pad" hidden>
+  <div class="pbar top">
+    <div class="pg">
+      <button class="ib" id="padClose" title="Zeichenblock schließen" aria-label="Zeichenblock schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <button class="ib" id="padPrev" aria-label="Voriges Blatt"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div id="padLabel">Blatt 1</div>
+      <button class="ib" id="padNext" aria-label="Nächstes Blatt"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+      <button class="ib" id="padAll" title="Alle Blätter" aria-label="Alle Blätter zeigen"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/></svg></button>
+      <button class="ib" id="padNew" title="Neues Blatt" aria-label="Neues Blatt"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+    </div>
+    <div class="pg">
+      <button class="ib" id="padUndo" title="Rückgängig" aria-label="Rückgängig"><svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5"/><path d="M4 12h10a6 6 0 010 12"/></svg></button>
+      <button class="ib" id="padRedo" title="Wiederholen" aria-label="Wiederholen"><svg viewBox="0 0 24 24"><path d="M15 7l5 5-5 5"/><path d="M20 12H10a6 6 0 000 12"/></svg></button>
+      <button class="ib txt" id="padFit" title="Ganzes Blatt zeigen" aria-label="Ganzes Blatt zeigen">100 %</button>
+      <button class="ib txt" id="padPaste" title="Ins Notizbuch einkleben" aria-label="Ins Notizbuch einkleben">📌 Einkleben</button>
+      <button class="ib" id="padDel" title="Blatt löschen" aria-label="Blatt löschen"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button>
+    </div>
+  </div>
+  <div id="padStage">
+    <div id="padSheet"><canvas id="padCv"></canvas><canvas id="padTmp"></canvas><div class="spiral"></div></div>
+    <div id="padGrid" hidden></div>
+  </div>
+  <div class="pbar bot">
+    <div class="pg" id="padTools"></div>
+    <div class="pg">
+      <button class="ib" id="padColor" title="Farbe" aria-label="Farbe wählen"><span class="psw"></span></button>
+      <label class="prange" title="Größe"><span id="padSzDot"></span><input type="range" id="padSize" min="1" max="120" aria-label="Größe"></label>
+      <label class="prange" title="Deckkraft">◐<input type="range" id="padAlpha" min="5" max="100" aria-label="Deckkraft"></label>
+    </div>
+  </div>
+  <div id="padPal" class="pop" hidden></div>
 </div>
 <div id="toast" hidden></div>
 
@@ -531,7 +595,8 @@ async function initCloud() {
     const uid = user ? await user.id() : null;
     if (!db || !uid) return;
     const base = 'data/users/' + uid;
-    cloud = {days: db.doc(base + '/journal').collection('days'), settings: db.doc(base + '/settings'), moods: db.doc(base + '/moods')};
+    cloud = {days: db.doc(base + '/journal').collection('days'), settings: db.doc(base + '/settings'), moods: db.doc(base + '/moods'), pad: db.doc(base + '/pad')};
+    padPull();
     try {
       const s = await cloud.settings.get();
       if (s.exists) { settings = {...settings, ...s.data()}; fixSettings(); }
@@ -909,7 +974,7 @@ const rid = () => Math.random().toString(36).slice(2, 9);
 function closeRing() { if (ringEl) { ringEl.remove(); ringEl = null; ringSt = null; } }
 function ringItems(kind) {
   if (kind === 'emoji') { emojiPanel(); return; }
-  const items = RING_TOOLS;
+  const items = isNb(ringSt.k) ? RING_TOOLS.concat([{id: 'pad', n: 'Zeichenblock', ch: '🎨'}]) : RING_TOOLS;
   const R = items.length > 6 ? 128 : 96, n = items.length;
   const cx = Math.min(Math.max(ringSt.cx, R + 50), innerWidth - R - 50), cy = Math.min(Math.max(ringSt.cy, R + 50), innerHeight - R - 60);
   ringEl.innerHTML = '<div class="dot" style="left:' + ringSt.cx + 'px;top:' + ringSt.cy + 'px"></div>';
@@ -947,6 +1012,7 @@ function ringChoose(id) {
   if (id === 'emoji') { ringItems('emoji'); return; }
   closeRing();
   if (id.startsWith('e:')) { addEmojiAt(k, x, y, id.slice(2)); return; }
+  if (id === 'pad') { active = k; openPad(); return; }
   ringBypass = true; try { document.querySelector('[data-tool="' + id + '"]').click(); } finally { ringBypass = false; } // wie ein Tipp auf die Werkzeugleiste
   if (id === 'text') addTextAt(k, x, y);
   else if (id === 'sticker') {
@@ -1192,6 +1258,7 @@ async function doOpen() {
 function closeBook() {
   if (busy) return;
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  if (!$('#pad').hidden) padClose();
   closed = true; unlocked = false; document.getElementById('app').setAttribute('data-closed', ''); relayout(true);
 }
 function render() {
@@ -1207,6 +1274,7 @@ function render() {
 }
 function updateLabel() {
   const ks = visibleKeys();
+  $('#padBtn').hidden = !isNb(cur);
   $('#bookBtn').title = isNb(cur) ? 'Zum Tagebuch' : 'Zum Notizbuch'; $('#bookBtn').setAttribute('aria-label', $('#bookBtn').title);
   if (isNb(cur)) {
     $('#label').textContent = 'Seite ' + nbNum(ks[0]) + (ks.length > 1 ? '–' + nbNum(ks[1]) : '');
@@ -2018,9 +2086,474 @@ window.Ringbuch.openDay = k => { // aus der Benachrichtigung: Tag öffnen (bei a
   if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || k > todayKey()) return;
   if (closed) { cur = k; openBook(); } else jump(k);
 };
+/* ---------- Zeichenblock (aus dem Notizbuch): eigene Blätter, viele Mal-Werkzeuge, Zoom, Einkleben ---------- */
+const PAD_COLORS = ['#000000', '#4a4a4a', '#8c8c8c', '#c8c8c8', '#ffffff', '#23324a', '#5b3a29', '#8d5b3c', '#c58b5a', '#f1c9a5',
+  '#d0453b', '#e8643c', '#e08a1e', '#f2c230', '#fff176', '#1f6b3f', '#2f8a55', '#7cc576', '#5aa7a0', '#9fe0d6',
+  '#253b63', '#2a6fdb', '#7fb3f5', '#8a4fc8', '#c49ce8', '#a8326e', '#d97a8f', '#ff9ec4', '#ffd6e0', '#e9f1ff'];
+const PAD_TOOLS = [
+  {id: 'pan', n: 'Verschieben', svg: 'hand'}, {id: 'pen', n: 'Stift', svg: 'pen'}, {id: 'pencil', n: 'Bleistift', i: '✏️'},
+  {id: 'brush', n: 'Pinsel', i: '🖌️'}, {id: 'water', n: 'Wasserfarbe', i: '💧'}, {id: 'crayon', n: 'Wachsmalstift', i: '🖍️'},
+  {id: 'marker', n: 'Textmarker', svg: 'marker'}, {id: 'spray', n: 'Sprühdose', i: '💨'}, {id: 'fill', n: 'Farbeimer', i: '🪣'},
+  {id: 'line', n: 'Linie', i: '╱'}, {id: 'rect', n: 'Rechteck', i: '▭'}, {id: 'ellipse', n: 'Kreis', i: '◯'},
+  {id: 'picker', n: 'Farbe aufnehmen', i: '🎯'}, {id: 'eraser', n: 'Radierer', svg: 'eraser'}];
+const PAD_DEF = {pen: [5, 100], pencil: [3, 80], brush: [18, 100], water: [40, 35], crayon: [14, 100], marker: [26, 40], spray: [40, 100], fill: [0, 100], line: [6, 100], rect: [6, 100], ellipse: [6, 100], eraser: [30, 100]};
+let padIdx = lsGet('pad') || {sheets: [], cur: null, updated: 0};
+let padSet = Object.assign({tool: 'pen', color: '#23324a', sz: {}, al: {}}, lsGet('padset') || {});
+let padSheet = null, padUndo = [], padRedo = [], padView = {s: 1, tx: 0, ty: 0, fit: 1}, padPenUsed = false;
+let padSaving = false, padDirty = false, padSaveT = null, padPrevTool = 'pen';
+const padCv = $('#padCv'), padTmp = $('#padTmp'), padStage = $('#padStage'), padSheetEl = $('#padSheet');
+const pctx = padCv.getContext('2d', {willReadFrequently: true}), tctx = padTmp.getContext('2d');
+const padBase = document.createElement('canvas'), bctx = padBase.getContext('2d', {willReadFrequently: true});
+const padSz = t => padSet.sz[t] != null ? padSet.sz[t] : (PAD_DEF[t] || [6])[0];
+const padAl = t => (padSet.al[t] != null ? padSet.al[t] : (PAD_DEF[t] || [0, 100])[1]) / 100;
+function padSaveSet() { lsSet('padset', padSet); }
+async function padAssets() { try { return window.claude && window.claude.use ? await window.claude.use('assets') : null; } catch (e) { return null; } }
+let padIdxT = null;
+function padStoreIdx() {
+  padIdx.updated = Date.now(); lsSet('pad', padIdx);
+  clearTimeout(padIdxT); padIdxT = setTimeout(() => { if (cloud && cloud.pad) cloud.pad.set(JSON.parse(JSON.stringify(padIdx))).catch(() => {}); }, 400);
+}
+async function padPull() {
+  if (!cloud || !cloud.pad) return;
+  try {
+    const s = await cloud.pad.get();
+    if (s.exists) { const r = s.data(); if (r && Array.isArray(r.sheets) && (r.updated || 0) > (padIdx.updated || 0)) { padIdx = r; lsSet('pad', padIdx); } }
+    else if (padIdx.sheets.length) padStoreIdx();
+  } catch (e) {}
+}
+function padTarget() { // Notizbuchseite, auf die eingeklebt wird
+  if (isNb(active) && visibleKeys().includes(active)) return active;
+  return visibleKeys().find(isNb) || (isNb(cur) ? cur : nbLastKey());
+}
+
+/* Öffnen, Schließen, Blätter */
+async function openPad() {
+  closeRing(); hideDel(); $('#palette').hidden = true;
+  $('#pad').hidden = false; $('#padGrid').hidden = true;
+  padBuildTools();
+  let sh = padIdx.sheets.find(s => s.id === padIdx.cur) || padIdx.sheets[padIdx.sheets.length - 1];
+  if (!sh) sh = padNewSheet();
+  await padLoad(sh);
+}
+async function padClose() {
+  if ($('#pad').hidden) return;
+  $('#padPal').hidden = true; $('#padGrid').hidden = true;
+  await padFlush(); padDropEmpty();
+  $('#pad').hidden = true;
+}
+function padNewSheet() {
+  const r = padStage.getBoundingClientRect(), land = r.width > r.height;
+  const sh = {id: rid(), w: land ? 2000 : 1500, h: land ? 1500 : 2000, t: Date.now(), u: Date.now()};
+  padIdx.sheets.push(sh); padStoreIdx(); return sh;
+}
+function padDropEmpty() { // leeres, nie bemaltes Blatt nicht aufheben
+  if (padSheet && !padSheet.a && !padSheet.th && !padDirty && padIdx.sheets.length > 1) {
+    padIdx.sheets = padIdx.sheets.filter(s => s !== padSheet); if (padIdx.cur === padSheet.id) padIdx.cur = null; padStoreIdx();
+  }
+}
+async function padGo(sh) {
+  if (!sh || sh === padSheet) return;
+  await padFlush(); const old = padSheet; padDropEmpty();
+  if (!padIdx.sheets.includes(sh)) return;
+  await padLoad(sh, old);
+}
+async function padLoad(sh) {
+  padSheet = sh; padIdx.cur = sh.id; lsSet('pad', padIdx);
+  for (const c of [padCv, padTmp, padBase]) { c.width = sh.w; c.height = sh.h; }
+  padSheetEl.style.width = sh.w + 'px'; padSheetEl.style.height = sh.h + 'px';
+  padUndo = []; padRedo = []; padDirty = false;
+  const src = sh.a ? '/_blob/' + sh.a : lsGet('padimg:' + sh.id);
+  if (src) await new Promise(res => { const im = new Image(); im.onload = () => { pctx.drawImage(im, 0, 0, sh.w, sh.h); res(); }; im.onerror = res; im.src = src; });
+  bctx.drawImage(padCv, 0, 0);
+  padFitView(); padUi();
+}
+function padUi() {
+  const i = padIdx.sheets.indexOf(padSheet), n = padIdx.sheets.length;
+  const d = new Date(padSheet.t || Date.now());
+  $('#padLabel').textContent = 'Blatt ' + (i + 1) + ' von ' + n + ' · ' + d.getDate() + '.' + (d.getMonth() + 1) + '.';
+  $('#padPrev').disabled = i <= 0; $('#padNext').disabled = i >= n - 1;
+  $('#padUndo').disabled = !padUndo.length; $('#padRedo').disabled = !padRedo.length;
+  $('#padDel').classList.remove('warn');
+  padSyncTool();
+}
+function padBuildTools() {
+  if ($('#padTools').children.length) return;
+  $('#padTools').innerHTML = PAD_TOOLS.map(t => {
+    const ic = t.svg ? document.querySelector('[data-tool="' + t.svg + '"] svg') : null;
+    return '<button class="ib" data-pt="' + t.id + '" title="' + t.n + '" aria-label="' + t.n + '">' + (ic ? ic.outerHTML : t.i) + '</button>';
+  }).join('');
+  $('#padPal').innerHTML = PAD_COLORS.map(c => '<button class="psw" data-c="' + c + '" style="background:' + c + '" aria-label="Farbe ' + c + '"></button>').join('') +
+    '<label>Eigene Farbe <input type="color" id="padCustom"></label>';
+}
+function padSyncTool() {
+  const t = padSet.tool;
+  document.querySelectorAll('[data-pt]').forEach(b => b.setAttribute('aria-pressed', b.dataset.pt === t));
+  $('#padColor .psw').style.background = padSet.color;
+  document.querySelectorAll('#padPal .psw').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === padSet.color));
+  const noSz = t === 'fill' || t === 'pan' || t === 'picker';
+  $('#padSize').disabled = noSz; $('#padAlpha').disabled = t === 'pan' || t === 'picker' || t === 'eraser';
+  $('#padSize').value = padSz(t); $('#padAlpha').value = Math.round(padAl(t) * 100);
+  const px = Math.max(2, Math.min(26, padSz(t) * padView.s)); const dot = $('#padSzDot');
+  dot.style.width = dot.style.height = px + 'px'; dot.style.color = padSet.color; dot.style.opacity = noSz ? .3 : padAl(t);
+  padTmp.style.opacity = padAl(t); padTmp.style.mixBlendMode = t === 'marker' ? 'multiply' : 'normal';
+  padStage.style.cursor = t === 'pan' ? 'grab' : t === 'picker' || t === 'fill' ? 'copy' : 'crosshair';
+}
+
+/* Ansicht: Einpassen, Zoomen, Verschieben */
+function padApply() {
+  padSheetEl.style.transform = 'translate(' + padView.tx + 'px,' + padView.ty + 'px) scale(' + padView.s + ')';
+  $('#padFit').textContent = Math.round(padView.s / padView.fit * 100) + ' %';
+}
+function padFitView() {
+  const r = padStage.getBoundingClientRect(), m = 22;
+  const s = Math.max(0.05, Math.min((r.width - 2 * m) / padSheet.w, (r.height - 2 * m - 10) / padSheet.h));
+  padView = {s, fit: s, tx: (r.width - padSheet.w * s) / 2, ty: (r.height - padSheet.h * s) / 2 + 6};
+  padApply(); padSyncTool();
+}
+function padZoomAt(cx, cy, s) {
+  s = Math.max(padView.fit * 0.5, Math.min(padView.fit * 12, s));
+  const px = (cx - padView.tx) / padView.s, py = (cy - padView.ty) / padView.s;
+  padView.s = s; padView.tx = cx - px * s; padView.ty = cy - py * s; padApply();
+}
+function padPt(ev) {
+  const r = padStage.getBoundingClientRect();
+  return {x: (ev.clientX - r.left - padView.tx) / padView.s, y: (ev.clientY - r.top - padView.ty) / padView.s, p: ev.pointerType === 'pen' && ev.pressure > 0 ? ev.pressure : 0.5, pen: ev.pointerType === 'pen', t: ev.timeStamp || Date.now()};
+}
+
+/* Malen */
+let padOp = null;
+const padHash = (x, y) => { let h = (x | 0) * 374761393 + (y | 0) * 668265263; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+function padBB(op, x, y, r) { const b = op.bb; b.x0 = Math.min(b.x0, x - r); b.y0 = Math.min(b.y0, y - r); b.x1 = Math.max(b.x1, x + r); b.y1 = Math.max(b.y1, y + r); }
+function padStart(ev) {
+  const t = padSet.tool, p = padPt(ev);
+  if (t === 'picker') { padPick(p); return; }
+  if (t === 'fill') { padFill(p); return; }
+  const op = {t, pts: [p], bb: {x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9}, sz: padSz(t), color: padSet.color, w: 1};
+  padOp = op;
+  tctx.clearRect(0, 0, padTmp.width, padTmp.height);
+  if (t === 'spray') { padSpray(op, p); op.timer = setInterval(() => padSpray(op, op.pts[op.pts.length - 1]), 30); }
+  else if (!['line', 'rect', 'ellipse'].includes(t)) padSeg(op, p, p);
+}
+function padMove(ev) {
+  const op = padOp; if (!op) return;
+  const evs = ev.getCoalescedEvents ? ev.getCoalescedEvents() : [];
+  for (const e of (evs.length ? evs : [ev])) {
+    const p = padPt(e), last = op.pts[op.pts.length - 1];
+    if (Math.hypot(p.x - last.x, p.y - last.y) < 0.6) continue;
+    op.pts.push(p);
+    if (['line', 'rect', 'ellipse'].includes(op.t)) { padShape(op, p); continue; }
+    if (op.t === 'spray') { padSpray(op, p); continue; }
+    padSeg(op, last, p);
+  }
+}
+function padWidth(op, a, b) {
+  if (b.pen) return op.sz * (0.25 + b.p * 1.1);
+  if (op.t !== 'brush') return op.sz;
+  const v = Math.hypot(b.x - a.x, b.y - a.y) / Math.max(1, b.t - a.t) * padView.s; // Tempo in Bildschirm-px/ms
+  op.w = op.w * 0.8 + Math.max(0.35, Math.min(1.25, 1.3 - v * 0.35)) * 0.2;
+  return op.sz * op.w;
+}
+function padSeg(op, a, b) {
+  const t = op.t, w = padWidth(op, a, b), c = t === 'eraser' ? pctx : tctx;
+  c.save(); c.fillStyle = c.strokeStyle = op.color; c.lineCap = c.lineJoin = 'round';
+  const d = Math.hypot(b.x - a.x, b.y - a.y);
+  if (t === 'pen' || t === 'marker' || t === 'water' || t === 'eraser') {
+    if (t === 'eraser') { c.globalCompositeOperation = 'destination-out'; c.strokeStyle = '#000'; }
+    if (t === 'marker') c.lineCap = c.lineJoin = 'square';
+    if (t === 'water') { c.shadowColor = op.color; c.shadowBlur = w * 0.6; }
+    c.lineWidth = w; c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x + (d ? 0 : 0.01), b.y); c.stroke();
+    padBB(op, b.x, b.y, w * (t === 'water' ? 1.6 : 0.6) + 3);
+  } else if (t === 'brush') {
+    const w0 = op.lastW || w, n = Math.max(1, Math.ceil(d / Math.max(0.6, w * 0.12)));
+    for (let i = 1; i <= n; i++) { const f = i / n, r = (w0 + (w - w0) * f) / 2; c.beginPath(); c.arc(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, Math.max(0.5, r), 0, 7); c.fill(); }
+    op.lastW = w; padBB(op, b.x, b.y, w / 2 + 3);
+  } else if (t === 'pencil') {
+    const r = Math.max(0.8, w / 2), n = Math.max(1, Math.ceil(d));
+    for (let i = 0; i < n; i++) {
+      const f = i / n, x = a.x + (b.x - a.x) * f, y = a.y + (b.y - a.y) * f;
+      for (let j = 0; j < Math.ceil(r * 2); j++) { const ang = Math.random() * 6.283, rr = Math.random() * r; c.globalAlpha = 0.25 + Math.random() * 0.55; c.fillRect(x + Math.cos(ang) * rr, y + Math.sin(ang) * rr, 1.1, 1.1); }
+    }
+    padBB(op, b.x, b.y, r + 3);
+  } else if (t === 'crayon') {
+    const r = Math.max(1, w / 2), n = Math.max(1, Math.ceil(d / 2)), k = Math.ceil(r * r * 0.9);
+    for (let i = 0; i < n; i++) {
+      const f = i / n, x = a.x + (b.x - a.x) * f, y = a.y + (b.y - a.y) * f;
+      for (let j = 0; j < k; j++) {
+        const ang = Math.random() * 6.283, rr = Math.sqrt(Math.random()) * r, px = Math.round(x + Math.cos(ang) * rr), py = Math.round(y + Math.sin(ang) * rr);
+        if (padHash(px >> 1, py >> 1) < 0.3) continue; // Papierkorn: dieselben Lücken bei jedem Strich
+        c.fillRect(px, py, 1.6, 1.6);
+      }
+    }
+    padBB(op, b.x, b.y, r + 3);
+  }
+  c.restore();
+}
+function padSpray(op, p) {
+  const r = op.sz, n = Math.ceil(r * 1.6);
+  tctx.save(); tctx.fillStyle = op.color;
+  for (let i = 0; i < n; i++) { const ang = Math.random() * 6.283, rr = r * Math.sqrt(Math.random()) * (Math.random() < 0.7 ? 0.7 : 1); tctx.fillRect(p.x + Math.cos(ang) * rr, p.y + Math.sin(ang) * rr, 1.4, 1.4); }
+  tctx.restore(); padBB(op, p.x, p.y, r + 3);
+}
+function padShape(op, p) {
+  const a = op.pts[0], w = op.sz;
+  tctx.clearRect(0, 0, padTmp.width, padTmp.height);
+  tctx.save(); tctx.strokeStyle = op.color; tctx.lineWidth = w; tctx.lineCap = tctx.lineJoin = 'round'; tctx.beginPath();
+  if (op.t === 'line') { tctx.moveTo(a.x, a.y); tctx.lineTo(p.x, p.y); }
+  else if (op.t === 'rect') tctx.rect(Math.min(a.x, p.x), Math.min(a.y, p.y), Math.abs(p.x - a.x), Math.abs(p.y - a.y));
+  else tctx.ellipse((a.x + p.x) / 2, (a.y + p.y) / 2, Math.abs(p.x - a.x) / 2, Math.abs(p.y - a.y) / 2, 0, 0, 7);
+  tctx.stroke(); tctx.restore();
+  op.bb = {x0: Math.min(a.x, p.x) - w, y0: Math.min(a.y, p.y) - w, x1: Math.max(a.x, p.x) + w, y1: Math.max(a.y, p.y) + w};
+}
+function padRect(bb) {
+  const x = Math.max(0, Math.floor(bb.x0)), y = Math.max(0, Math.floor(bb.y0));
+  return {x, y, w: Math.min(padCv.width, Math.ceil(bb.x1)) - x, h: Math.min(padCv.height, Math.ceil(bb.y1)) - y};
+}
+function padEnd() {
+  const op = padOp; if (!op) return; padOp = null;
+  clearInterval(op.timer);
+  if (op.t !== 'eraser') {
+    pctx.save(); pctx.globalAlpha = padAl(op.t); if (op.t === 'marker') pctx.globalCompositeOperation = 'multiply';
+    pctx.drawImage(padTmp, 0, 0); pctx.restore();
+    tctx.clearRect(0, 0, padTmp.width, padTmp.height);
+  }
+  padCommit(padRect(op.bb));
+}
+function padAbort() { // zweiter Finger: angefangenen Strich verwerfen
+  const op = padOp; if (!op) return; padOp = null; clearInterval(op.timer);
+  tctx.clearRect(0, 0, padTmp.width, padTmp.height);
+  if (op.t === 'eraser') { const r = padRect(op.bb); if (r.w > 0 && r.h > 0) pctx.putImageData(bctx.getImageData(r.x, r.y, r.w, r.h), r.x, r.y); }
+}
+function padCommit(r) {
+  if (!(r.w > 0 && r.h > 0)) return;
+  const before = bctx.getImageData(r.x, r.y, r.w, r.h), after = pctx.getImageData(r.x, r.y, r.w, r.h);
+  padUndo.push({x: r.x, y: r.y, before, after}); padRedo = [];
+  let tot = padUndo.reduce((s, e) => s + e.before.data.length * 2, 0);
+  while (tot > 80e6 && padUndo.length > 1) { const e = padUndo.shift(); tot -= e.before.data.length * 2; }
+  bctx.putImageData(after, r.x, r.y);
+  padMark();
+}
+function padMark() { padDirty = true; padUi(); clearTimeout(padSaveT); padSaveT = setTimeout(padSave, 1500); }
+function padStep(from, to, key) {
+  const e = from.pop(); if (!e) return;
+  pctx.putImageData(e[key], e.x, e.y); bctx.putImageData(e[key], e.x, e.y); to.push(e); padMark();
+}
+function padPick(p) {
+  const x = Math.floor(p.x), y = Math.floor(p.y);
+  if (x < 0 || y < 0 || x >= padCv.width || y >= padCv.height) return;
+  const d = pctx.getImageData(x, y, 1, 1).data, hex = v => v.toString(16).padStart(2, '0');
+  padSet.color = d[3] < 20 ? '#ffffff' : '#' + hex(d[0]) + hex(d[1]) + hex(d[2]);
+  padSet.tool = padPrevTool || 'pen'; padSaveSet(); padSyncTool();
+}
+function padFill(p) {
+  const W = padCv.width, H = padCv.height, sx = Math.floor(p.x), sy = Math.floor(p.y);
+  if (sx < 0 || sy < 0 || sx >= W || sy >= H) return;
+  const img = pctx.getImageData(0, 0, W, H), D = img.data;
+  const hx = padSet.color.replace('#', ''), fr = parseInt(hx.slice(0, 2), 16), fg = parseInt(hx.slice(2, 4), 16), fb = parseInt(hx.slice(4, 6), 16), fa = Math.round(padAl('fill') * 255);
+  const i0 = (sy * W + sx) * 4, tr = D[i0], tg = D[i0 + 1], tb = D[i0 + 2], ta = D[i0 + 3], TOL = 48;
+  if (Math.abs(tr - fr) < 3 && Math.abs(tg - fg) < 3 && Math.abs(tb - fb) < 3 && Math.abs(ta - fa) < 3) return;
+  const match = i => { const a = D[i + 3]; if (ta < 20) return a < 20 + TOL; return Math.abs(a - ta) <= TOL && Math.abs(D[i] - tr) <= TOL && Math.abs(D[i + 1] - tg) <= TOL && Math.abs(D[i + 2] - tb) <= TOL; };
+  const seen = new Uint8Array(W * H), stack = [sx, sy];
+  let x0 = sx, x1 = sx, y0 = sy, y1 = sy;
+  while (stack.length) {
+    const y = stack.pop(); let x = stack.pop();
+    while (x >= 0 && !seen[y * W + x] && match((y * W + x) * 4)) x--;
+    x++; let up = false, dn = false;
+    while (x < W && !seen[y * W + x] && match((y * W + x) * 4)) {
+      seen[y * W + x] = 1;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      if (y > 0) { const m = !seen[(y - 1) * W + x] && match(((y - 1) * W + x) * 4); if (m && !up) { stack.push(x, y - 1); up = true; } else if (!m) up = false; }
+      if (y < H - 1) { const m = !seen[(y + 1) * W + x] && match(((y + 1) * W + x) * 4); if (m && !dn) { stack.push(x, y + 1); dn = true; } else if (!m) dn = false; }
+      x++;
+    }
+  }
+  x0 = Math.max(0, x0 - 1); y0 = Math.max(0, y0 - 1); x1 = Math.min(W - 1, x1 + 1); y1 = Math.min(H - 1, y1 + 1);
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const j = y * W + x, i = j * 4;
+    if (seen[j]) { D[i] = fr; D[i + 1] = fg; D[i + 2] = fb; D[i + 3] = fa; continue; }
+    // Kantenpixel neben der Fläche: Farbe darunterlegen, damit keine hellen Ränder bleiben
+    if (D[i + 3] < 255 && ((x > 0 && seen[j - 1]) || (x < W - 1 && seen[j + 1]) || (y > 0 && seen[j - W]) || (y < H - 1 && seen[j + W]))) {
+      const a = D[i + 3], ub = fa * (255 - a) / 255, oa = a + ub;
+      if (oa > 0) { D[i] = (D[i] * a + fr * ub) / oa; D[i + 1] = (D[i + 1] * a + fg * ub) / oa; D[i + 2] = (D[i + 2] * a + fb * ub) / oa; D[i + 3] = oa; }
+    }
+  }
+  const r = {x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1};
+  pctx.putImageData(img, 0, 0, r.x, r.y, r.w, r.h);
+  padCommit(r);
+}
+
+/* Finger, Stift und Maus: ein Finger malt, zwei Finger zoomen und verschieben */
+{
+  const ptrs = new Map(); let gest = null, lockGest = false;
+  const startGest = () => {
+    const ps = [...ptrs.values()], r = padStage.getBoundingClientRect();
+    const mid = ps.length > 1 ? {x: (ps[0].x + ps[1].x) / 2 - r.left, y: (ps[0].y + ps[1].y) / 2 - r.top} : {x: ps[0].x - r.left, y: ps[0].y - r.top};
+    gest = {mid, dist: ps.length > 1 ? Math.hypot(ps[0].x - ps[1].x, ps[0].y - ps[1].y) : 0, s: padView.s, tx: padView.tx, ty: padView.ty};
+    lockGest = true;
+  };
+  padStage.addEventListener('pointerdown', ev => {
+    if (ev.target.closest('#padGrid')) return;
+    $('#padPal').hidden = true;
+    try { padStage.setPointerCapture(ev.pointerId); } catch (e) {}
+    ptrs.set(ev.pointerId, {x: ev.clientX, y: ev.clientY});
+    if (ev.pointerType === 'pen') padPenUsed = true;
+    if (ptrs.size >= 2) { padAbort(); startGest(); return; }
+    if (lockGest) return;
+    if (padSet.tool === 'pan' || ev.button === 1 || (padPenUsed && ev.pointerType === 'touch')) { startGest(); return; }
+    padStart(ev);
+  });
+  padStage.addEventListener('pointermove', ev => {
+    if (!ptrs.has(ev.pointerId)) return;
+    ptrs.set(ev.pointerId, {x: ev.clientX, y: ev.clientY});
+    if (gest) {
+      const ps = [...ptrs.values()], r = padStage.getBoundingClientRect();
+      const mid = ps.length > 1 ? {x: (ps[0].x + ps[1].x) / 2 - r.left, y: (ps[0].y + ps[1].y) / 2 - r.top} : {x: ps[0].x - r.left, y: ps[0].y - r.top};
+      let s = gest.s;
+      if (ps.length > 1 && gest.dist > 10) s = Math.max(padView.fit * 0.5, Math.min(padView.fit * 12, gest.s * Math.hypot(ps[0].x - ps[1].x, ps[0].y - ps[1].y) / gest.dist));
+      const px = (gest.mid.x - gest.tx) / gest.s, py = (gest.mid.y - gest.ty) / gest.s;
+      padView.s = s; padView.tx = mid.x - px * s; padView.ty = mid.y - py * s; padApply();
+      return;
+    }
+    padMove(ev);
+  });
+  const up = ev => {
+    if (!ptrs.has(ev.pointerId)) return;
+    ptrs.delete(ev.pointerId);
+    if (gest) { if (ptrs.size) startGest(); else { gest = null; lockGest = false; padSyncTool(); } return; }
+    if (ev.type === 'pointercancel') padAbort(); else padEnd();
+  };
+  padStage.addEventListener('pointerup', up);
+  padStage.addEventListener('pointercancel', up);
+  padStage.addEventListener('wheel', ev => {
+    ev.preventDefault(); const r = padStage.getBoundingClientRect();
+    if (ev.ctrlKey || !ev.shiftKey) padZoomAt(ev.clientX - r.left, ev.clientY - r.top, padView.s * Math.exp(-ev.deltaY * 0.0015));
+    padSyncTool();
+  }, {passive: false});
+}
+
+/* Speichern: Bild als Datei (App) bzw. lokal (Browser), Liste der Blätter als Dokument */
+async function padSave() {
+  clearTimeout(padSaveT);
+  if (!padDirty || !padSheet) return;
+  if (padSaving) { padSaveT = setTimeout(padSave, 300); return; }
+  padSaving = true; padDirty = false;
+  const sh = padSheet;
+  try {
+    const blob = await new Promise(r => padCv.toBlob(r, 'image/png'));
+    const tw = 220, sc = tw / Math.max(sh.w, sh.h), tc = document.createElement('canvas');
+    tc.width = Math.round(sh.w * sc); tc.height = Math.round(sh.h * sc);
+    const tx = tc.getContext('2d'); tx.fillStyle = '#fff'; tx.fillRect(0, 0, tc.width, tc.height); tx.drawImage(padCv, 0, 0, tc.width, tc.height);
+    sh.th = tc.toDataURL('image/webp', 0.7);
+    const as = await padAssets();
+    if (as) { const up = await as.upload(blob); const old = sh.a; sh.a = up.id; if (old && old !== up.id) delAsset(old); }
+    else localStorage.setItem('rb:padimg:' + sh.id, JSON.stringify(padCv.toDataURL('image/webp', 0.92)));
+    sh.u = Date.now(); padStoreIdx();
+  } catch (e) { padDirty = true; toast('Zeichnung konnte nicht gespeichert werden.'); }
+  padSaving = false;
+}
+async function padFlush() {
+  while (padSaving) await new Promise(r => setTimeout(r, 60));
+  if (padDirty) await padSave();
+}
+
+/* Einkleben: Zeichnung ohne leeren Rand als Sticker auf die Notizbuchseite */
+async function padPaste() {
+  const k = padTarget();
+  if ((ensure(k).stk || []).length >= 8) { toast('Höchstens 8 Sticker pro Seite. Blättere im Notizbuch weiter.'); return; }
+  const W = padCv.width, H = padCv.height, D = pctx.getImageData(0, 0, W, H).data;
+  let x0 = W, y0 = H, x1 = -1, y1 = -1;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (D[(y * W + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) { toast('Das Blatt ist noch leer.'); return; }
+  $('#padPaste').disabled = true;
+  try {
+    const bw = x1 - x0 + 1, bh = y1 - y0 + 1, side = Math.max(bw, bh) + 16, S = Math.min(900, side), sc = S / side;
+    const c = document.createElement('canvas'); c.width = c.height = S;
+    c.getContext('2d').drawImage(padCv, x0, y0, bw, bh, (S - bw * sc) / 2, (S - bh * sc) / 2, bw * sc, bh * sc);
+    const st = {id: rid(), x: 500, y: Math.round(clamp(PHu() / 2, 300, PHu() - 300)), w: 520, r: 0, ...writtenOn(k)};
+    const as = await padAssets();
+    if (as) { try { st.a = (await as.upload(await new Promise(r => c.toBlob(r, 'image/png')))).id; } catch (e) {} }
+    if (!st.a) {
+      const sm = document.createElement('canvas'); sm.width = sm.height = 360; sm.getContext('2d').drawImage(c, 0, 0, 360, 360);
+      st.d = sm.toDataURL('image/webp', 0.8); if (st.d.length > 60000) st.d = sm.toDataURL('image/webp', 0.5);
+    }
+    const d = ensure(k); pushHist(k); d.stk = d.stk || []; d.stk.push(st); touch(k);
+    pendingStk = st.id; active = k;
+    await padClose();
+    tool = 'sticker'; syncTools(); render();
+    toast('Eingeklebt. Du kannst die Zeichnung jetzt verschieben, drehen und größer oder kleiner machen.');
+  } catch (e) { toast('Einkleben hat nicht geklappt.'); }
+  $('#padPaste').disabled = false;
+}
+
+/* Übersicht aller Blätter */
+function padShowGrid() {
+  const g = $('#padGrid');
+  if (!g.hidden) { g.hidden = true; return; }
+  g.innerHTML = '<button class="new" data-new="1">＋ Neues Blatt</button>' + padIdx.sheets.map((s, i) => {
+    const d = new Date(s.t || 0);
+    return '<button data-id="' + s.id + '"' + (s === padSheet ? ' class="on"' : '') + '><img alt=""' + (s.th ? ' src="' + s.th + '"' : '') + '>Blatt ' + (i + 1) + ' · ' + d.getDate() + '.' + (d.getMonth() + 1) + '.' + d.getFullYear() + '</button>';
+  }).reverse().join('');
+  g.hidden = false;
+}
+$('#padGrid').addEventListener('click', async ev => {
+  const b = ev.target.closest('button'); if (!b) { $('#padGrid').hidden = true; return; }
+  $('#padGrid').hidden = true;
+  if (b.dataset.new) { await padFlush(); padDropEmpty(); await padLoad(padNewSheet()); return; }
+  await padGo(padIdx.sheets.find(s => s.id === b.dataset.id));
+});
+
+$('#padClose').onclick = padClose;
+$('#padPrev').onclick = () => padGo(padIdx.sheets[padIdx.sheets.indexOf(padSheet) - 1]);
+$('#padNext').onclick = () => padGo(padIdx.sheets[padIdx.sheets.indexOf(padSheet) + 1]);
+$('#padNew').onclick = async () => { await padFlush(); padDropEmpty(); await padLoad(padNewSheet()); toast('Neues Blatt'); };
+$('#padAll').onclick = padShowGrid;
+$('#padUndo').onclick = () => padStep(padUndo, padRedo, 'before');
+$('#padRedo').onclick = () => padStep(padRedo, padUndo, 'after');
+$('#padFit').onclick = padFitView;
+$('#padPaste').onclick = padPaste;
+{
+  let warnT = null;
+  $('#padDel').onclick = async () => {
+    const b = $('#padDel');
+    if (!b.classList.contains('warn')) { b.classList.add('warn'); toast('Nochmal tippen, um dieses Blatt zu löschen.'); clearTimeout(warnT); warnT = setTimeout(() => b.classList.remove('warn'), 3000); return; }
+    b.classList.remove('warn');
+    await padFlush();
+    const sh = padSheet, i = padIdx.sheets.indexOf(sh);
+    padIdx.sheets.splice(i, 1);
+    if (sh.a) delAsset(sh.a);
+    try { localStorage.removeItem('rb:padimg:' + sh.id); } catch (e) {}
+    padDirty = false; padSheet = null;
+    const next = padIdx.sheets[Math.min(i, padIdx.sheets.length - 1)] || padNewSheet();
+    padStoreIdx(); await padLoad(next); toast('Blatt gelöscht');
+  };
+}
+$('#padTools').addEventListener('click', ev => {
+  const b = ev.target.closest('[data-pt]'); if (!b) return;
+  if (b.dataset.pt === 'picker' && padSet.tool !== 'picker') padPrevTool = padSet.tool;
+  padSet.tool = b.dataset.pt; padSaveSet(); padSyncTool();
+});
+$('#padColor').onclick = ev => {
+  ev.stopPropagation(); const p = $('#padPal');
+  if (!p.hidden) { p.hidden = true; return; }
+  p.hidden = false; $('#padCustom').value = /^#[0-9a-f]{6}$/i.test(padSet.color) ? padSet.color : '#000000';
+  const r = $('#padColor').getBoundingClientRect();
+  p.style.left = Math.max(8, Math.min(innerWidth - p.offsetWidth - 8, r.left + r.width / 2 - p.offsetWidth / 2)) + 'px';
+  p.style.top = Math.max(8, r.top - p.offsetHeight - 8) + 'px';
+};
+$('#padPal').addEventListener('click', ev => {
+  const b = ev.target.closest('.psw'); if (!b) return;
+  padSet.color = b.dataset.c; if (['pan', 'picker', 'eraser'].includes(padSet.tool)) padSet.tool = 'pen';
+  padSaveSet(); padSyncTool(); $('#padPal').hidden = true;
+});
+$('#padPal').addEventListener('input', ev => { if (ev.target.id === 'padCustom') { padSet.color = ev.target.value; padSaveSet(); padSyncTool(); } });
+$('#padSize').oninput = () => { padSet.sz[padSet.tool] = +$('#padSize').value; padSaveSet(); padSyncTool(); };
+$('#padAlpha').oninput = () => { padSet.al[padSet.tool] = +$('#padAlpha').value; padSaveSet(); padSyncTool(); };
+addEventListener('resize', () => { if (!$('#pad').hidden && padSheet) padFitView(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) padFlush(); });
+$('#padBtn').onclick = () => { if (!closed && isNb(cur)) openPad(); };
 window.Ringbuch.onBack = () => {
   if (ringEl) { closeRing(); return true; } // true = Seite hat die Zurück-Taste selbst behandelt
   if (!$('#pinVeil').hidden) { $('#pinCancel').click(); return true; }
+  if (!$('#pad').hidden) { if (!$('#padPal').hidden) $('#padPal').hidden = true; else if (!$('#padGrid').hidden) $('#padGrid').hidden = true; else padClose(); return true; }
   if (!$('#cropVeil').hidden) { $('#cropCancel').click(); return true; }
   if (!$('#edVeil').hidden) { $('#edDone').click(); return true; }
   if (!$('#reflVeil').hidden) { $('#reflDone').click(); return true; }
