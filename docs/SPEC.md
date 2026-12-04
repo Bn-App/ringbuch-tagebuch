@@ -229,7 +229,7 @@ ProGuard-Regel nicht vergessen: `-keepclassmembers class de.ringbuch.bridge.Nati
 - Öffnet sich über dem Notizbuch (Knopf in der Leiste oder Ringmenü, nur im Notizbuch). Weißes Blatt ohne Linien, Hoch- oder Querformat je nach Bildschirm.
 - Blätter werden gesammelt (Übersicht mit Vorschaubildern, Blättern, neues Blatt, Blatt löschen mit Doppeltipp).
 - Werkzeuge: Verschieben, Stift, Bleistift, Pinsel, Wasserfarbe, Wachsmalstift, Textmarker, Sprühdose, Farbeimer, Linie, Rechteck, Kreis, Farbe aufnehmen, Radierer; 30 Farben plus eigene Farbe, Größe und Deckkraft je Werkzeug, Rückgängig/Wiederholen.
-- Bleistift-Simulation: Graphit haftet am Papierkorn; Druck (S Pen oder Regler) bestimmt Deckung und Breite, Härtegrade 2H–6B (Ton, Breite, max. Dunkelheit), Schichten dunkeln nach, schnelle Striche heller, schräg gehaltener Stift schattiert breit. Dazu Buntstift (gleiches Verhalten in Farbe) und Wischer zum Verwischen.
+- Bleistift wie in der ersten Version (feine, leicht körnige Linie in der gewählten Farbe). Buntstift mit Papierkorn-Simulation (Druck, Schichten) und Wischer zum Verwischen.
 - Ein Finger malt, zwei Finger zoomen und verschieben. Mit S Pen malt nur der Stift, der Finger verschiebt.
 - Speicherung: Bild je Blatt als Asset (App) bzw. lokal (Browser), Liste der Blätter im Dokument `data/users/<uid>/pad`. Damit in der Drive-Sicherung enthalten.
 - „Einkleben" legt die Zeichnung ohne leeren Rand als Sticker auf die aktuelle Notizbuchseite (mit Datumsstempel).
