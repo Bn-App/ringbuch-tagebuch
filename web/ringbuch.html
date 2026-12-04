@@ -2099,7 +2099,7 @@ const PAD_TOOLS = [
   {id: 'marker', n: 'Textmarker', svg: 'marker'}, {id: 'spray', n: 'Sprühdose', i: '💨'}, {id: 'smudge', n: 'Wischer (verwischen)', i: '👆'}, {id: 'fill', n: 'Farbeimer', i: '🪣'},
   {id: 'line', n: 'Linie', i: '╱'}, {id: 'rect', n: 'Rechteck', i: '▭'}, {id: 'ellipse', n: 'Kreis', i: '◯'},
   {id: 'picker', n: 'Farbe aufnehmen', i: '🎯'}, {id: 'eraser', n: 'Radierer', svg: 'eraser'}];
-const PAD_DEF = {pen: [5, 100], pencil: [4, 65], cpencil: [6, 70], smudge: [24, 50], brush: [18, 100], water: [40, 35], crayon: [14, 100], marker: [26, 40], spray: [40, 100], fill: [0, 100], line: [6, 100], rect: [6, 100], ellipse: [6, 100], eraser: [30, 100]};
+const PAD_DEF = {pen: [5, 100], pencil: [3, 80], cpencil: [6, 70], smudge: [24, 50], brush: [18, 100], water: [40, 35], crayon: [14, 100], marker: [26, 40], spray: [40, 100], fill: [0, 100], line: [6, 100], rect: [6, 100], ellipse: [6, 100], eraser: [30, 100]};
 let padIdx = lsGet('pad') || {sheets: [], cur: null, updated: 0};
 let padSet = Object.assign({tool: 'pen', color: '#23324a', grade: 'HB', sz: {}, al: {}}, lsGet('padset') || {});
 let padSheet = null, padUndo = [], padRedo = [], padView = {s: 1, tx: 0, ty: 0, fit: 1}, padPenUsed = false;
@@ -2195,9 +2195,9 @@ function padSyncTool() {
   document.querySelectorAll('#padPal .psw').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === padSet.color));
   const noSz = t === 'fill' || t === 'pan' || t === 'picker';
   $('#padSize').disabled = noSz; $('#padAlpha').disabled = t === 'pan' || t === 'picker';
-  $('#padAlphaBox').title = t === 'pencil' || t === 'cpencil' ? 'Druck' : t === 'smudge' || t === 'eraser' ? 'Stärke' : 'Deckkraft';
-  $('#padAlphaIc').textContent = t === 'pencil' || t === 'cpencil' ? 'Druck' : t === 'smudge' || t === 'eraser' ? 'Stärke' : '◐';
-  $('#padGrades').hidden = t !== 'pencil';
+  $('#padAlphaBox').title = t === 'cpencil' ? 'Druck' : t === 'smudge' || t === 'eraser' ? 'Stärke' : 'Deckkraft';
+  $('#padAlphaIc').textContent = t === 'cpencil' ? 'Druck' : t === 'smudge' || t === 'eraser' ? 'Stärke' : '◐';
+  $('#padGrades').hidden = true; // Härtegrade nur für die Graphit-Simulation (derzeit aus)
   document.querySelectorAll('#padGrades [data-g]').forEach(b => b.setAttribute('aria-pressed', b.dataset.g === padSet.grade));
   const cp = document.querySelector('[data-pt="cpencil"]'); if (cp) cp.style.color = padSet.color;
   $('#padSize').value = padSz(t); $('#padAlpha').value = Math.round(padAl(t) * 100);
@@ -2269,7 +2269,7 @@ function padWidth(op, a, b) {
   return op.sz * op.w;
 }
 function padSeg(op, a, b) {
-  if (op.t === 'pencil' || op.t === 'cpencil') { padGraphite(op, a, b); return; }
+  if (op.t === 'cpencil') { padGraphite(op, a, b); return; }
   if (op.t === 'smudge') { padSmudge(op, a, b); return; }
   const t = op.t, w = padWidth(op, a, b), c = t === 'eraser' ? pctx : tctx;
   c.save(); c.fillStyle = c.strokeStyle = op.color; c.lineCap = c.lineJoin = 'round';
@@ -2284,6 +2284,13 @@ function padSeg(op, a, b) {
     const w0 = op.lastW || w, n = Math.max(1, Math.ceil(d / Math.max(0.6, w * 0.12)));
     for (let i = 1; i <= n; i++) { const f = i / n, r = (w0 + (w - w0) * f) / 2; c.beginPath(); c.arc(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, Math.max(0.5, r), 0, 7); c.fill(); }
     op.lastW = w; padBB(op, b.x, b.y, w / 2 + 3);
+  } else if (t === 'pencil') {
+    const r = Math.max(0.8, w / 2), n = Math.max(1, Math.ceil(d));
+    for (let i = 0; i < n; i++) {
+      const f = i / n, x = a.x + (b.x - a.x) * f, y = a.y + (b.y - a.y) * f;
+      for (let j = 0; j < Math.ceil(r * 2); j++) { const ang = Math.random() * 6.283, rr = Math.random() * r; c.globalAlpha = 0.25 + Math.random() * 0.55; c.fillRect(x + Math.cos(ang) * rr, y + Math.sin(ang) * rr, 1.1, 1.1); }
+    }
+    padBB(op, b.x, b.y, r + 3);
   } else if (t === 'crayon') {
     const r = Math.max(1, w / 2), n = Math.max(1, Math.ceil(d / 2)), k = Math.ceil(r * r * 0.9);
     for (let i = 0; i < n; i++) {
@@ -2318,7 +2325,7 @@ function padRect(bb) {
   const x = Math.max(0, Math.floor(bb.x0)), y = Math.max(0, Math.floor(bb.y0));
   return {x, y, w: Math.min(padCv.width, Math.ceil(bb.x1)) - x, h: Math.min(padCv.height, Math.ceil(bb.y1)) - y};
 }
-const PAD_DIRECT = ['eraser', 'pencil', 'cpencil', 'smudge']; // malen direkt aufs Blatt (nicht über die Zwischenebene)
+const PAD_DIRECT = ['eraser', 'cpencil', 'smudge']; // malen direkt aufs Blatt (nicht über die Zwischenebene)
 function padEnd() {
   const op = padOp; if (!op) return; padOp = null;
   clearInterval(op.timer);
