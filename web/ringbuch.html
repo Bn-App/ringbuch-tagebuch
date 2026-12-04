@@ -54,7 +54,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .open{position:absolute;left:0;right:0;bottom:7%;text-align:center;font:700 calc(var(--u)*38)/1.2 Nunito,sans-serif;opacity:.85}
 .refl{position:absolute;left:calc(var(--u)*110);right:calc(var(--u)*60);z-index:3;font-family:Caveat,cursive;pointer-events:none}
 .refl h3{margin:0;height:calc(var(--u)*50);font:700 calc(var(--u)*38)/calc(var(--u)*50) Nunito,sans-serif;color:var(--soft);letter-spacing:.02em}
-.rs{height:calc(var(--u)*100);font-size:calc(var(--u)*42);line-height:calc(var(--u)*50);overflow:hidden}
+.rs{min-height:calc(var(--u)*100);font-size:calc(var(--u)*42);line-height:calc(var(--u)*50)}
 .blank{pointer-events:auto;cursor:pointer;color:#2a6fdb;font-weight:700;border-radius:4px;padding:0 .15em}
 .blank.empty{display:inline-block;min-width:calc(var(--u)*190);border-bottom:calc(var(--u)*3) dashed #c9a24a;color:#b58a2a;font-weight:500;line-height:calc(var(--u)*40);text-align:center}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}
@@ -713,7 +713,7 @@ function buildPage(k, side, live) {
   return el;
 }
 function reflEl(k, d, live) {
-  const r = document.createElement('div'); r.className = 'refl'; r.style.top = reflTop() * u + 'px';
+  const r = document.createElement('div'); r.className = 'refl'; r.style.bottom = (PHu() - reflTop() - 350) * u + 'px'; // unten verankert: lange Sätze schieben den Block zeilenweise nach oben
   const h = document.createElement('h3'); h.textContent = 'Rückblick auf den Tag'; r.appendChild(h);
   REFL.forEach(q => {
     const row = document.createElement('div'); row.className = 'rs';
@@ -1769,7 +1769,7 @@ $('#edDone').onclick = () => { $('#edVeil').hidden = true; clearTimeout(coverT);
 $('#openEd').onclick = () => { $('#setVeil').hidden = true; withPin(openEditor); };
 
 /* Zuschneiden */
-const SHAPES = [['circle', 'Kreis'], ['round', 'Abgerundet'], ['heart', 'Herz'], ['star', 'Stern'], ['flower', 'Blume']];
+const SHAPES = [['circle', 'Kreis'], ['round', 'Abgerundet'], ['square', 'Quadrat'], ['heart', 'Herz'], ['star', 'Stern'], ['flower', 'Blume'], ['hex', 'Sechseck'], ['cloud', 'Wolke'], ['bubble', 'Sprechblase'], ['drop', 'Tropfen']];
 let crop = {img: null, shape: 'circle', zoom: 1, ox: 0, oy: 0}, cropTarget = null;
 $('#shapes').innerHTML = SHAPES.map(([k, n]) => `<button data-s="${k}">${n}</button>`).join('');
 function shapePath(kind, S, inset) {
@@ -1780,6 +1780,23 @@ function shapePath(kind, S, inset) {
     const k = (x, y) => [inset + x * (S - 2 * inset), inset + y * (S - 2 * inset)];
     p.moveTo(...k(.5, .95)); p.bezierCurveTo(...k(.08, .66), ...k(-.04, .3), ...k(.2, .13)); p.bezierCurveTo(...k(.36, .02), ...k(.5, .14), ...k(.5, .27));
     p.bezierCurveTo(...k(.5, .14), ...k(.64, .02), ...k(.8, .13)); p.bezierCurveTo(...k(1.04, .3), ...k(.92, .66), ...k(.5, .95)); p.closePath();
+  } else if (kind === 'square') p.rect(inset, inset, S - 2 * inset, S - 2 * inset);
+  else if (kind === 'hex') {
+    for (let i = 0; i < 6; i++) { const a = -Math.PI / 2 + i * Math.PI / 3; i ? p.lineTo(c + Math.cos(a) * r, c + Math.sin(a) * r) : p.moveTo(c + Math.cos(a) * r, c + Math.sin(a) * r); }
+    p.closePath();
+  } else if (kind === 'cloud' || kind === 'bubble' || kind === 'drop') {
+    const w = S - 2 * inset, k = (x, y) => [inset + x * w, inset + y * w];
+    if (kind === 'cloud') { // überlappende Kreise ergeben die Wolke
+      [[.25, .6, .23], [.5, .4, .3], [.76, .57, .23], [.5, .7, .24]].forEach(([x, y, rr]) => { const [cx, cy] = k(x, y); p.moveTo(cx + rr * w, cy); p.arc(cx, cy, rr * w, 0, Math.PI * 2); });
+    } else if (kind === 'bubble') { // abgerundetes Rechteck mit Spitze unten links
+      const a = k(0, .05), b = k(1, .75), rr = w * .16;
+      p.moveTo(a[0] + rr, a[1]); p.arcTo(b[0], a[1], b[0], b[1], rr); p.arcTo(b[0], b[1], a[0], b[1], rr);
+      p.lineTo(...k(.42, .75)); p.lineTo(...k(.2, .97)); p.lineTo(...k(.24, .75));
+      p.arcTo(a[0], b[1], a[0], a[1], rr); p.arcTo(a[0], a[1], b[0], a[1], rr); p.closePath();
+    } else {
+      p.moveTo(...k(.5, .03)); p.bezierCurveTo(...k(.62, .22), ...k(.86, .42), ...k(.86, .63)); p.bezierCurveTo(...k(.86, .86), ...k(.66, .97), ...k(.5, .97));
+      p.bezierCurveTo(...k(.34, .97), ...k(.14, .86), ...k(.14, .63)); p.bezierCurveTo(...k(.14, .42), ...k(.38, .22), ...k(.5, .03)); p.closePath();
+    }
   } else if (kind === 'star') {
     const pts = []; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.52 : r; pts.push([c + Math.cos(a) * rr, c + Math.sin(a) * rr * 1.0 + r * 0.05]); }
     const rad = S * 0.045, mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
