@@ -101,7 +101,7 @@ Ereignisse von Kotlin an die Seite: `window.Ringbuch.onFold(info)`, `window.Ring
 
 - `androidx.biometric.BiometricPrompt` mit `BIOMETRIC_STRONG or BIOMETRIC_WEAK`. Titel „Ringbuch entsperren“, Negativ-Knopf „PIN verwenden“.
 - Ablauf: App-Start oder Rückkehr nach mehr als 60 Sekunden im Hintergrund → Seite wird abgedeckt (natives Overlay, damit kein Inhalt in der App-Vorschau sichtbar ist) → Fingerabdruck → bei Abbruch die vorhandene 4-stellige PIN der Web-App.
-- `FLAG_SECURE` am Fenster, solange die Sperre aktiv ist (Option in den Einstellungen, standardmäßig an), damit die Tagebuchseiten nicht in „Letzte Apps“ erscheinen.
+- `FLAG_SECURE` nur, wenn in den Einstellungen „Screenshots erlauben“ aus ist (standardmäßig erlaubt, auf Wunsch der Nutzerin bzw. des Nutzers). Dann sind auch die Seiten in „Letzte Apps“ verdeckt.
 - Der WebAuthn-Versuch aus dem Artifact (`navigator.credentials`) wird in der App nicht genutzt, wenn `window.RingbuchNative` vorhanden ist.
 - Ehrlich bleiben: Die Sperre ist ein Sichtschutz. Für echte Verschlüsselung später optional `EncryptedFile` mit einem Schlüssel im Android Keystore, der an die Biometrie gebunden ist.
 
