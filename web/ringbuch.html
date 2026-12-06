@@ -151,7 +151,7 @@ canvas.ink{position:absolute;inset:0;width:100%;height:100%;z-index:2}
 .edit .tx:focus{background:rgba(42,111,219,.07);box-shadow:0 0 0 1.5px rgba(42,111,219,.55)}
 .tx a{color:inherit;text-decoration:underline;text-underline-offset:.12em}
 /* YouTube-Link als Kassette eines Mixtapes: Vorschaubild ist der Aufdruck auf dem Etikett */
-.tx a.yt{display:inline-block;position:relative;width:11em;aspect-ratio:100/63;vertical-align:top;white-space:normal;text-decoration:none;color:#1b1b1b;margin:.15em 0;line-height:1;border-radius:.45em;
+.tx a.yt{font-size:calc(1em * var(--ys,1));display:inline-block;position:relative;width:11em;aspect-ratio:100/63;vertical-align:top;white-space:normal;text-decoration:none;color:#1b1b1b;margin:.15em 0;line-height:1;border-radius:.45em;
   background:radial-gradient(circle at 3.5% 6%,#9aa0a8 0 .1em,#55595f .11em .14em,transparent .15em),radial-gradient(circle at 96.5% 6%,#9aa0a8 0 .1em,#55595f .11em .14em,transparent .15em),radial-gradient(circle at 3.5% 94%,#9aa0a8 0 .1em,#55595f .11em .14em,transparent .15em),radial-gradient(circle at 96.5% 94%,#9aa0a8 0 .1em,#55595f .11em .14em,transparent .15em),radial-gradient(circle at 50% 93%,#9aa0a8 0 .09em,#55595f .1em .13em,transparent .14em),linear-gradient(160deg,#454951 0,#2a2d33 55%,#1d1f23 100%);
   box-shadow:inset 0 .06em .05em rgba(255,255,255,.25),inset 0 -.08em .1em rgba(0,0,0,.5),0 calc(var(--u)*4) calc(var(--u)*10) rgba(0,0,0,.35)}
 .yt .lbl{position:absolute;left:6%;right:6%;top:7%;height:64%;border-radius:.22em;overflow:hidden;background:#f3ead2;box-shadow:0 0 0 .04em rgba(0,0,0,.35)}
@@ -317,6 +317,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:#1d4450}
     <p class="note" id="remNote">Die Erinnerung erscheint, wenn das Tagebuch zur eingestellten Zeit offen ist, oder beim nächsten Öffnen danach. Echte Handy-Benachrichtigungen kommen mit der Android-App.</p>
     <div class="field"><label>Buchdeckel</label><button class="btn sm" id="openEd">Gestalten</button></div>
     <div class="field"><label>PIN zum Öffnen</label><span class="row" style="gap:6px"><span class="small" id="pinState"></span><button class="btn sm" id="pinSet">Festlegen</button><button class="btn sm" id="pinOff" hidden>Entfernen</button></span></div>
+    <div class="field" id="shotRow" hidden><label for="shotOn">Screenshots erlauben</label><input type="checkbox" id="shotOn"></div>
     <div class="field" id="bioRow"><label>Fingerabdruck</label><span class="row" style="gap:6px"><span class="small" id="bioState"></span><button class="btn sm" id="bioSet">Einrichten</button></span></div>
     <div class="field"><label for="driveOn">Google-Drive-Sicherung</label><input type="checkbox" id="driveOn"></div>
     <div class="row" style="justify-content:space-between;align-items:center;padding:8px 0"><span class="small" id="driveState"></span><span><button class="btn sm" id="driveRestore" hidden>Wiederherstellen</button> <button class="btn sm" id="driveNow">Jetzt sichern</button></span></div>
@@ -508,7 +509,7 @@ function decode(o) {
     strokes: Array.isArray(o.strokes) ? o.strokes.map(s => ({t: s.t, c: s.c, w: s.w, pts: String(s.p || '').split(',').filter(Boolean).map(Number), ...(s.wd ? {wd: s.wd} : {})})) : []};
 }
 function encode(d) {
-  return {stk: d.stk || [], mood: d.mood, updated: d.updated, refl: d.refl || {}, texts: d.texts.map(t => ({id: t.id, x: t.x, y: t.y, s: t.s, c: t.c, text: t.text, ...(t.wd ? {wd: t.wd} : {}), ...(t.em ? {em: 1} : {}), ...(t.r ? {r: t.r} : {})})),
+  return {stk: d.stk || [], mood: d.mood, updated: d.updated, refl: d.refl || {}, texts: d.texts.map(t => ({id: t.id, x: t.x, y: t.y, s: t.s, c: t.c, text: t.text, ...(t.wd ? {wd: t.wd} : {}), ...(t.em ? {em: 1} : {}), ...(t.r ? {r: t.r} : {}), ...(t.ys ? {ys: t.ys} : {})})),
     strokes: d.strokes.map(s => ({t: s.t, c: s.c, w: s.w, p: s.pts.join(','), ...(s.wd ? {wd: s.wd} : {})}))};
 }
 const isEmpty = d => !d.mood && !(d.stk || []).length && !Object.values(d.refl || {}).some(a => a && a.length) && !d.texts.some(t => t.text.trim()) && !d.strokes.length;
@@ -869,6 +870,7 @@ function textEl(k, t, live) {
   e.style.cssText = `left:${t.x * u}px;top:${t.y * u}px;font-size:${t.s * u}px;line-height:${LS * u}px;color:${t.c};max-width:${(975 - t.x) * u}px`;
   if (t.em) e.style.lineHeight = '1.15';
   if (t.r) e.style.transform = `rotate(${t.r}deg)`;
+  if (t.ys) e.style.setProperty('--ys', t.ys);
   const editing = live && tool === 'text' && !(t.text.trim() && !canDelete(k, t));
   if (editing) e.textContent = t.text; else fillText(e, t.text); // Links und YouTube-Karten nur außerhalb der Bearbeitung
   if (live && tool === 'text' && t.text.trim() && !canDelete(k, t)) {
@@ -907,9 +909,9 @@ function showDel(e, k, t) {
     rotBtn.onpointerdown = ev => startRotate(ev, e, k, t);
     e.closest('.page').appendChild(rotBtn);
   }
-  if (t.em) { // Smiley: Größe ändern
+  if (t.em || e.querySelector('a.yt')) { // Smiley bzw. Kassette: Größe ändern
     sizeBtn = document.createElement('button'); sizeBtn.className = 'txmove'; sizeBtn.textContent = '⤡'; sizeBtn.setAttribute('aria-label', 'Größe ändern');
-    sizeBtn.onpointerdown = ev => startResize(ev, e, k, t);
+    sizeBtn.onpointerdown = ev => t.em ? startResize(ev, e, k, t) : startTapeSize(ev, e, k, t);
     e.closest('.page').appendChild(sizeBtn);
   }
   placeDel(e);
@@ -926,6 +928,22 @@ function startResize(ev, e, k, t) {
     e.style.fontSize = t.s * u + 'px'; placeDel(e);
   };
   const up = () => { btn.onpointermove = btn.onpointerup = btn.onpointercancel = null; touch(k); };
+  btn.onpointerup = up; btn.onpointercancel = up;
+}
+function startTapeSize(ev, e, k, t) { // Kassetten im Text größer oder kleiner (0,4- bis 3-fach)
+  ev.preventDefault(); ev.stopPropagation();
+  if (!canDelete(k, t)) { noDelete(k, t); return; }
+  const btn = ev.currentTarget; pushHist(k);
+  try { btn.setPointerCapture(ev.pointerId); } catch (x) {}
+  const r = e.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  const d0 = Math.hypot(ev.clientX - cx, ev.clientY - cy) || 1, s0 = t.ys || 1;
+  btn.onpointermove = m => {
+    const mx = Math.max(0.4, Math.min(3, (975 - t.x) / (11 * t.s))); // nicht über den Seitenrand
+    t.ys = Math.round(Math.min(Math.max(s0 * Math.hypot(m.clientX - cx, m.clientY - cy) / d0, 0.4), mx) * 100) / 100;
+    if (Math.abs(t.ys - 1) < 0.04) t.ys = 1;
+    e.style.setProperty('--ys', t.ys); placeDel(e);
+  };
+  const up = () => { btn.onpointermove = btn.onpointerup = btn.onpointercancel = null; if (t.ys === 1) delete t.ys; touch(k); };
   btn.onpointerup = up; btn.onpointercancel = up;
 }
 function startRotate(ev, e, k, t) {
@@ -958,7 +976,7 @@ function startMove(ev, e, k, t) {
   const up = () => { btn.onpointermove = btn.onpointerup = btn.onpointercancel = null; touch(k); };
   btn.onpointerup = up; btn.onpointercancel = up;
 }
-function placeDel(e) { if (!delBtn) return; delBtn.style.left = (e.offsetLeft + e.offsetWidth - 12) + 'px'; delBtn.style.top = (e.offsetTop - 18) + 'px'; if (moveBtn) { moveBtn.style.left = (e.offsetLeft - 16) + 'px'; moveBtn.style.top = (e.offsetTop - 18) + 'px'; } if (sizeBtn) { sizeBtn.style.left = (e.offsetLeft + e.offsetWidth - 12) + 'px'; sizeBtn.style.top = (e.offsetTop + e.offsetHeight - 12) + 'px'; } if (rotBtn) { rotBtn.style.left = (e.offsetLeft + e.offsetWidth - 12) + 'px'; rotBtn.style.top = (e.offsetTop + e.offsetHeight - 12) + 'px'; } }
+function placeDel(e) { if (!delBtn) return; delBtn.style.left = (e.offsetLeft + e.offsetWidth - 12) + 'px'; delBtn.style.top = (e.offsetTop - 18) + 'px'; if (moveBtn) { moveBtn.style.left = (e.offsetLeft - 16) + 'px'; moveBtn.style.top = (e.offsetTop - 18) + 'px'; } if (sizeBtn) { sizeBtn.style.left = (rotBtn ? e.offsetLeft - 16 : e.offsetLeft + e.offsetWidth - 12) + 'px'; sizeBtn.style.top = (e.offsetTop + e.offsetHeight - 12) + 'px'; } if (rotBtn) { rotBtn.style.left = (e.offsetLeft + e.offsetWidth - 12) + 'px'; rotBtn.style.top = (e.offsetTop + e.offsetHeight - 12) + 'px'; } }
 /* Radierer auf einem Textfeld: erst nachfragen, ob das ganze Textfeld weg soll */
 let askEl = null;
 function closeAsk() { if (askEl) { askEl.remove(); askEl = null; } }
@@ -1812,11 +1830,13 @@ function syncSec() {
   $('#bioState').textContent = settings.bio ? 'aktiv' : (settings.pin ? '' : 'braucht PIN');
   $('#bioSet').textContent = settings.bio ? 'Neu einrichten' : 'Einrichten';
   // Android-App: Sichtschutz (FLAG_SECURE) und Sperre nach 60 s Hintergrund nur mit aktiver PIN
-  if (window.RingbuchNative && window.__ringbuchCall) window.__ringbuchCall('setLock', {enabled: !!settings.pin}).catch(() => {});
+  $('#shotRow').hidden = !window.RingbuchNative; $('#shotOn').checked = settings.shots !== false;
+  if (window.RingbuchNative && window.__ringbuchCall) window.__ringbuchCall('setLock', {enabled: !!settings.pin, secure: settings.shots === false}).catch(() => {});
 }
 $('#pinSet').onclick = () => { $('#setVeil').hidden = true; setPin().then(() => { $('#setVeil').hidden = false; }); };
 $('#pinOff').onclick = () => { $('#setVeil').hidden = true; removePin().then(() => { $('#setVeil').hidden = false; }); };
 $('#bioSet').onclick = bioSetup;
+$('#shotOn').onchange = () => { settings.shots = $('#shotOn').checked; saveSettings(); syncSec(); toast(settings.shots ? 'Screenshots sind erlaubt.' : 'Screenshots sind gesperrt. Die App ist dann auch in „Letzte Apps“ verdeckt.'); };
 
 /* ---------- Deckel gestalten ---------- */
 const BOARDS = ['#b4473a', '#2c5e6c', '#253b63', '#2f6b45', '#d9a334', '#d97a8f', '#8a7bc8', '#222428', '#a77b52', '#ece6d6', '#e8643c', '#5aa7a0'];

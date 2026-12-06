@@ -63,6 +63,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var biometric: BiometricLock
     private val prefs by lazy { getSharedPreferences("ringbuch", MODE_PRIVATE) }
     private var lockEnabled = false
+    private var secureEnabled = false // Screenshots und Vorschau in „Letzte Apps“ sperren
     private var stoppedAt = 0L // 0 = war nicht im Hintergrund
     private var foldJs: String? = null // zuletzt gemeldete Faltkante (wird nach dem Laden der Seite erneut gesendet)
     private var skipLockOnce = false // z. B. nach der Fotoauswahl
@@ -103,6 +104,7 @@ class MainActivity : AppCompatActivity() {
 
         store = LocalStore(filesDir)
         lockEnabled = prefs.getBoolean(PREF_LOCK, false)
+        secureEnabled = prefs.getBoolean(PREF_SECURE, false)
         if (savedInstanceState == null) pendingOpenDay = intent?.getStringExtra(EXTRA_OPEN_DAY)
         applySecure()
         if (DriveBackup(applicationContext, store).enabled) DriveBackupWorker.schedule(applicationContext, true)
@@ -150,10 +152,11 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
-            override fun setLock(enabled: Boolean) {
+            override fun setLock(enabled: Boolean, secure: Boolean) {
                 runOnUiThread {
                     lockEnabled = enabled
-                    prefs.edit().putBoolean(PREF_LOCK, enabled).apply()
+                    secureEnabled = secure
+                    prefs.edit().putBoolean(PREF_LOCK, enabled).putBoolean(PREF_SECURE, secure).apply()
                     applySecure()
                 }
             }
@@ -313,9 +316,9 @@ class MainActivity : AppCompatActivity() {
         webView.evaluateJavascript("window.Ringbuch&&window.Ringbuch.openDay&&window.Ringbuch.openDay(${JSONObject.quote(day)})", null)
     }
 
-    /** Solange die PIN aktiv ist: kein Inhalt in „Letzte Apps“ und keine Screenshots. */
+    /** Nur wenn in den Einstellungen Screenshots nicht erlaubt sind: kein Inhalt in „Letzte Apps“ und keine Screenshots. */
     private fun applySecure() {
-        if (lockEnabled) window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+        if (secureEnabled) window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
 
@@ -371,6 +374,7 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val PREF_LOCK = "lock_enabled"
+        private const val PREF_SECURE = "secure_enabled"
         const val EXTRA_OPEN_DAY = "open_day"
         private const val DOMAIN = "appassets.androidplatform.net"
         private const val ORIGIN = "https://$DOMAIN"

@@ -34,7 +34,7 @@ class NativeBridge(
     /** Funktionen, die nur die Activity kann (Fingerabdruck, Fenster-Flags). */
     interface Host {
         fun unlock(onResult: (String) -> Unit)
-        fun setLock(enabled: Boolean)
+        fun setLock(enabled: Boolean, secure: Boolean)
         /** Erinnerung planen; [onResult] = Benachrichtigungen erlaubt? */
         /** Google-Freigabe für Drive (zeigt bei Bedarf die Kontoauswahl); null = abgebrochen/fehlgeschlagen. */
         fun driveAuthorize(onResult: (String?) -> Unit)
@@ -111,7 +111,7 @@ class NativeBridge(
             val bytes = Base64.decode(a.getString("base64"), Base64.DEFAULT)
             JSONObject().put("id", store.putAsset(bytes, a.optString("ext", "png"))).toString()
         }
-        "setLock" -> { host.setLock(a.optBoolean("enabled", false)); "true" }
+        "setLock" -> { host.setLock(a.optBoolean("enabled", false), a.optBoolean("secure", false)); "true" }
         "assets.delete" -> { store.deleteAsset(a.getString("id")); "true" }
         else -> throw IllegalArgumentException("Unbekannte Methode: $method")
     }
