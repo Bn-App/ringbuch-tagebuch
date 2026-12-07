@@ -201,8 +201,8 @@ canvas.ink{position:absolute;inset:0;width:100%;height:100%;z-index:2}
 .card h2{font:700 40px/1 Caveat,cursive;margin:0 0 4px}
 .card p{margin:0 0 14px;color:var(--soft)}
 .faces{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:10px 0 18px}
-.face{width:66px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 2px;border-radius:14px;font-weight:700;font-size:13px}
-.face svg{width:58px;height:58px;transition:transform .15s}
+.face{width:auto;min-width:58px;white-space:nowrap;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 4px;border-radius:14px;font-weight:700;font-size:12px}
+.face svg{width:52px;height:52px;transition:transform .15s}
 .face:hover svg,.face[aria-pressed=true] svg{transform:scale(1.12) rotate(-5deg)}
 .face[aria-pressed=true]{background:rgba(42,111,219,.1)}
 .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
@@ -429,13 +429,17 @@ const reflTop = () => TOP + Math.floor((PHu() - 400 - TOP) / LS) * LS;
 const COLORS = ['#23324a', '#2a6fdb', '#d0453b', '#2f8a55', '#e08a1e', '#8a4fc8', '#f2c230'];
 const PEN_W = [3, 6, 11], MARK_W = [20, 32, 48], TEXT_S = [34, 44, 62];
 const MOODS = [
+  {k: 'hammer', n: 'Überglücklich', c: '#ffb35c'},
   {k: 'top', n: 'Großartig', c: '#f9cc45', m: 'M26 56 Q50 90 74 56 Z', fillMouth: true},
   {k: 'super', n: 'Super', c: '#f9cc45', m: 'M30 58 Q50 82 70 58 Z', fillMouth: true},
   {k: 'gut', n: 'Gut', c: '#a9d35a', m: 'M32 60 Q50 74 68 60'},
+  {k: 'zufrieden', n: 'Zufrieden', c: '#7fd6b4'},
   {k: 'okay', n: 'Geht so', c: '#8fd0f0', m: 'M34 64 L66 64'},
   {k: 'meh', n: 'Durchwachsen', c: '#909ff2', m: 'M32 66 Q41 60 50 66 Q59 72 68 66'},
   {k: 'mies', n: 'Mies', c: '#c79ded', m: 'M34 68 Q50 58 66 68'},
-  {k: 'schlecht', n: 'Schlecht', c: '#f36c5e', m: 'M32 72 Q50 54 68 72'}
+  {k: 'traurig', n: 'Traurig', c: '#9fb6e8'},
+  {k: 'schlecht', n: 'Schlecht', c: '#f36c5e', m: 'M32 72 Q50 54 68 72'},
+  {k: 'boden', n: 'Am Boden', c: '#9a8c98'}
 ];
 const lockOf = k => isNb(k) ? '' : k > todayKey() ? 'future' : k < addDays(todayKey(), -1) ? 'old' : ''; // Tagebuch: nur heute und gestern bearbeitbar
 const canEdit = k => !lockOf(k);
@@ -487,10 +491,14 @@ function faceSvg(m) {
   const f = {
     top: '<circle cx="35" cy="38" r="10" fill="#141414"/><circle cx="65" cy="38" r="10" fill="#141414"/><circle cx="32" cy="35" r="3.6" fill="#fff"/><circle cx="62" cy="35" r="3.6" fill="#fff"/><path d="M39 41 l1 2.4 2.4 1 -2.4 1 -1 2.4 -1 -2.4 -2.4 -1 2.4 -1z M69 41 l1 2.4 2.4 1 -2.4 1 -1 2.4 -1 -2.4 -2.4 -1 2.4 -1z" fill="#fff"/>' + open,
     super: `<path d="M27 41 Q34 30 41 41 M59 41 Q66 30 73 41" ${st}/><ellipse cx="20" cy="55" rx="8" ry="5.5" fill="#f2737d" opacity=".9"/><ellipse cx="80" cy="55" rx="8" ry="5.5" fill="#f2737d" opacity=".9"/>` + open,
+    hammer: '<path d="M35 50 C20 40, 25 27, 35 36 C45 27, 50 40, 35 50Z M65 50 C50 40, 55 27, 65 36 C75 27, 80 40, 65 50Z" fill="#e8344e" stroke="#141414" stroke-width="2.5" stroke-linejoin="round"/>' + open + '<path d="M14 30 l2 -6 2 6 6 2 -6 2 -2 6 -2 -6 -6 -2z M84 64 l1.5 -4.5 1.5 4.5 4.5 1.5 -4.5 1.5 -1.5 4.5 -1.5 -4.5 -4.5 -1.5z" fill="#fff" stroke="#141414" stroke-width="1.5"/>',
     gut: dots + `<path d="M30 60 Q50 78 70 60" ${st}/>`,
+    zufrieden: `<path d="M27 40 Q34 48 41 40 M59 40 Q66 48 73 40" ${st}/><path d="M35 62 Q50 73 65 62" ${st}/>`,
     okay: dots + `<path d="M31 65 L69 65" ${st}/>`,
     meh: dots + `<path d="M28 69 Q34 60 41 66 Q47 71 53 66 Q60 60 66 66 Q69 69 72 68" ${st}/>`,
     mies: `<path d="M25 32 Q31 26 40 28 M75 32 Q69 26 60 28" ${st}/>` + '<circle cx="35" cy="42" r="6" fill="#141414"/><circle cx="65" cy="42" r="6" fill="#141414"/>' + `<path d="M31 72 Q50 56 69 72" ${st}/>`,
+    traurig: `<path d="M25 33 Q33 26 42 29 M75 33 Q67 26 58 29" ${st}/>` + '<circle cx="35" cy="43" r="6" fill="#141414"/><circle cx="65" cy="43" r="6" fill="#141414"/>' + `<path d="M36 72 Q50 63 64 72" ${st}/>` + '<path d="M30 52 Q25 61 26 64 A4.6 4.6 0 0 0 35 64 Q35 61 30 52Z" fill="#5fb2ec" stroke="#141414" stroke-width="2"/>',
+    boden: `<path d="M26 34 L40 41 L26 48 M74 34 L60 41 L74 48" ${st}/>` + '<path d="M22 47 Q19 70 23 86 L31 86 Q27 68 30 49Z M78 47 Q81 70 77 86 L69 86 Q73 68 70 49Z" fill="#5fb2ec" stroke="#141414" stroke-width="2"/>' + '<path d="M36 76 Q36 58 50 58 Q64 58 64 76 Q57 72 50 72 Q43 72 36 76Z" fill="#141414"/>',
     schlecht: `<path d="M24 28 L42 37 M76 28 L58 37" stroke="${K}" stroke-width="6" stroke-linecap="round"/>` + '<circle cx="35" cy="43" r="5.5" fill="#141414"/><circle cx="65" cy="43" r="5.5" fill="#141414"/>' + `<path d="M32 74 Q50 58 68 74" ${st}/>` + '<path d="M75 50 Q69 59 70 62 A5 5 0 0 0 80 62 Q81 59 75 50Z" fill="#5fb2ec" stroke="#141414" stroke-width="2"/>'
   }[m.k] || dots;
   return `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="45" fill="${m.c}"/><path d="M78 20 A45 45 0 0 1 22 82 A45 45 0 0 0 78 20Z" fill="#000" opacity=".07"/>${f}<circle cx="50" cy="50" r="45" fill="none" stroke="${K}" stroke-width="5.5"/></svg>`;
