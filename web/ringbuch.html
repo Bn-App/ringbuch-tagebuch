@@ -1761,8 +1761,13 @@ async function areaData() {
   const t = todayKey(), keys = [];
   for (let i = 0; i < AREA_DAYS; i++) keys.push(addDays(t, -i));
   for (let i = 0; i < keys.length; i += 25) await Promise.all(keys.slice(i, i + 25).map(loadDay));
+  // Start in der Mitte: am ersten Tag mit Rückblick hat jeder Bereich einen Grundstock, der genau halb füllt.
+  // Er verblasst wie jeder Eintrag, damit nicht erwähnte Bereiche trotzdem langsam sinken.
+  const hasRefl = k => { const r = days[k] && days[k].refl; return !!r && ['f', 'k', 'b'].some(q => (r[q] || []).length); };
+  const first = keys.slice().reverse().find(hasRefl), S0 = AREA_K * Math.LN2;
   const at = ref => {
-    const pos = {}, neg = {}; AREAS.forEach(a => { pos[a.k] = 0; neg[a.k] = 0; });
+    const pos = {}, neg = {}, base = first ? S0 * Math.pow(0.5, Math.max(0, dayIdx(ref) - dayIdx(first)) / AREA_HALF) : 0;
+    AREAS.forEach(a => { pos[a.k] = base; neg[a.k] = 0; });
     keys.forEach(k => {
       const age = dayIdx(ref) - dayIdx(k), r = days[k] && days[k].refl; if (age < 0 || !r) return;
       const wt = Math.pow(0.5, age / AREA_HALF);
@@ -1812,7 +1817,7 @@ async function drawNeeds() {
     <div class="nlegend">${showP ? '<span><i style="background:rgba(47,138,79,.6)"></i>genährt</span>' : ''}${showN ? '<span><i style="background:rgba(196,85,63,.55)"></i>belastet</span>' : ''}<span><i class="dash"></i>vor 4 Wochen</span></div>`;
   const notes = [showP ? 'Am wenigsten genährt: <b>' + lowP.n + '</b>' : '', showN && D.now.neg[hiN.k] > 0.05 ? 'Am stärksten belastet: <b>' + hiN.n + '</b>' : ''].filter(Boolean).join(' · ');
   html += any ? (notes ? `<p class="nnote">${notes}</p>` : '') : '<p class="nnote">Noch keine zugeordneten Einträge. Das Netz füllt sich mit deinen Rückblick-Sätzen.</p>';
-  html += `<p class="nnote small">Einträge verblassen mit der Zeit: Nach ${AREA_HALF} Tagen zählt einer noch halb. Belastungen drücken das Genährte etwas herunter, höchstens um ein Viertel. Tippe auf einen Bereich für Details.</p>`;
+  html += `<p class="nnote small">Start bei der Hälfte, danach zählen deine Einträge. Sie verblassen mit der Zeit: Nach ${AREA_HALF} Tagen zählt einer noch halb. Belastungen drücken das Genährte etwas herunter, höchstens um ein Viertel. Tippe auf einen Bereich für Details.</p>`;
   if (D.empty >= 3) html += `<p class="nnote small">An ${D.empty} der letzten 14 Tage kein Rückblick. Das Netz zeigt dann eher „wenig erwähnt“ als „schlecht“.</p>`;
   if (D.open.length) html += `<div class="nask"><span>${D.open.length === 1 ? '1 Begriff ist' : D.open.length + ' Begriffe sind'} noch keinem Bereich zugeordnet.</span><button class="btn sm main" id="needAssign">Zuordnen</button></div>`;
   if (needSel) {
