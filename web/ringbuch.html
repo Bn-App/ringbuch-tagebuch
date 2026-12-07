@@ -1754,7 +1754,9 @@ function openHist() {
 /* Bedürfnis-Netz: jeder Bereich ist wie ein Akku. Einträge laden ihn auf (bzw. die Belastung), danach verblasst ihr Gewicht
    jeden Tag (nach AREA_HALF Tagen zählt ein Eintrag noch halb). Füllstand = 1 - e^(-Summe / AREA_K), damit es erst bei
    regelmäßigen Erwähnungen bis zum Rand reicht. */
-const AREA_HALF = 10, AREA_K = 3, AREA_DAYS = 150, AREA_DRAIN = 0.25; // Belastungen drücken das Genährte höchstens um ein Viertel (bei sehr vielen Belastungen), nie auf null
+const AREA_HALF = 10, AREA_K = 3, AREA_DAYS = 150, AREA_DRAIN = 0.2, AREA_DRAIN_MAX = 0.7, AREA_CHRONIC = 21;
+/* Belastungen dämpfen das Genährte: einzelne doofe Tage nur leicht (bis 20 %). Halten sie an (an vielen der Rückblick-Tage
+   der letzten 3 Wochen belastet), steigt die Dämpfung bis 70 %, nie ganz auf null. */
 const QNAME = {f: 'Gefühl', k: 'Kraftspender', b: 'Belastung'};
 let needsRun = 0, needSel = null, needView = lsGet('needView') || 'both'; // both | pos | neg
 async function areaData() {
@@ -1774,8 +1776,16 @@ async function areaData() {
       ['f', 'k', 'b'].forEach(q => (r[q] || []).forEach(w => { const e = areaOf(q, w); if (e) e.a.forEach(a => { (e.s > 0 ? pos : neg)[a] += wt; }); }));
     });
     const fill = o => Object.fromEntries(Object.entries(o).map(([a, v]) => [a, 1 - Math.exp(-v / AREA_K)]));
-    const fp = fill(pos), fn = fill(neg);
-    return {pos: Object.fromEntries(Object.entries(fp).map(([a, v]) => [a, v * (1 - AREA_DRAIN * fn[a])])), neg: fn};
+    const fp = fill(pos), fn = fill(neg), bad = {}; let seen = 0;
+    AREAS.forEach(a => { bad[a.k] = 0; });
+    for (let i = 0; i < AREA_CHRONIC; i++) { // wie anhaltend sind die Belastungen je Bereich?
+      const k = addDays(ref, -i), r = days[k] && days[k].refl; if (!hasRefl(k)) continue;
+      seen++; const hit = new Set();
+      ['f', 'k', 'b'].forEach(q => (r[q] || []).forEach(w => { const e = areaOf(q, w); if (e && e.s < 0) e.a.forEach(a => hit.add(a)); }));
+      hit.forEach(a => { bad[a]++; });
+    }
+    const drain = a => { const pr = bad[a] / Math.max(5, seen); return AREA_DRAIN + (AREA_DRAIN_MAX - AREA_DRAIN) * pr * pr; };
+    return {pos: Object.fromEntries(Object.entries(fp).map(([a, v]) => [a, v * (1 - drain(a) * fn[a])])), neg: fn};
   };
   const open = [], seen = new Set(), det = {}; AREAS.forEach(a => { det[a.k] = {pos: {}, neg: {}}; });
   const addOpen = (q, w) => { const id = q + '|' + w; if (!seen.has(id) && !areaOf(q, w)) { seen.add(id); open.push([q, w]); } };
@@ -1817,7 +1827,7 @@ async function drawNeeds() {
     <div class="nlegend">${showP ? '<span><i style="background:rgba(47,138,79,.6)"></i>genährt</span>' : ''}${showN ? '<span><i style="background:rgba(196,85,63,.55)"></i>belastet</span>' : ''}<span><i class="dash"></i>vor 4 Wochen</span></div>`;
   const notes = [showP ? 'Am wenigsten genährt: <b>' + lowP.n + '</b>' : '', showN && D.now.neg[hiN.k] > 0.05 ? 'Am stärksten belastet: <b>' + hiN.n + '</b>' : ''].filter(Boolean).join(' · ');
   html += any ? (notes ? `<p class="nnote">${notes}</p>` : '') : '<p class="nnote">Noch keine zugeordneten Einträge. Das Netz füllt sich mit deinen Rückblick-Sätzen.</p>';
-  html += `<p class="nnote small">Start bei der Hälfte, danach zählen deine Einträge. Sie verblassen mit der Zeit: Nach ${AREA_HALF} Tagen zählt einer noch halb. Belastungen drücken das Genährte etwas herunter, höchstens um ein Viertel. Tippe auf einen Bereich für Details.</p>`;
+  html += `<p class="nnote small">Start bei der Hälfte, danach zählen deine Einträge. Sie verblassen mit der Zeit: Nach ${AREA_HALF} Tagen zählt einer noch halb. Einzelne Belastungen drücken das Genährte nur leicht, anhaltende Belastungen deutlich. Tippe auf einen Bereich für Details.</p>`;
   if (D.empty >= 3) html += `<p class="nnote small">An ${D.empty} der letzten 14 Tage kein Rückblick. Das Netz zeigt dann eher „wenig erwähnt“ als „schlecht“.</p>`;
   if (D.open.length) html += `<div class="nask"><span>${D.open.length === 1 ? '1 Begriff ist' : D.open.length + ' Begriffe sind'} noch keinem Bereich zugeordnet.</span><button class="btn sm main" id="needAssign">Zuordnen</button></div>`;
   if (needSel) {
