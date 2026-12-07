@@ -76,6 +76,30 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .stat b{display:block;font:700 30px/1.05 Caveat,cursive;color:var(--ink)}
 .stat span{font-size:13px;color:var(--soft)}
 .words{display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:10px;margin:14px 0 2px}
+.needbox{margin-top:14px}
+.needbox svg{width:100%;max-width:440px;display:block;margin:0 auto}
+.nax{cursor:pointer}
+.nlegend{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;font:700 12.5px Nunito,system-ui,sans-serif;color:var(--soft)}
+.nlegend span{display:inline-flex;align-items:center;gap:5px}
+.nlegend i{display:inline-block;width:16px;height:10px;border-radius:3px}
+.nlegend i.dash{background:none;border-top:2px dashed var(--soft);height:0;border-radius:0}
+.nnote{margin:8px 0 0!important;font-size:13.5px;text-align:center;color:var(--ink)!important}
+.nnote.small{font-size:12px;color:var(--soft)!important;margin-top:4px!important}
+.nask{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fff1cc;color:var(--ink);border-radius:12px;padding:8px 10px;margin-top:10px;font-size:13px;font-weight:700}
+.ndet{margin-top:10px;background:rgba(255,255,255,.6);border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.5}
+.arow{padding:10px 0;border-bottom:1px solid rgba(0,0,0,.08)}
+.arow .aw{display:flex;align-items:baseline;gap:8px;margin-bottom:6px}
+.arow .aw small{color:var(--soft);font-weight:700}
+.achips,.apol{display:flex;flex-wrap:wrap;gap:6px}
+.apol{margin-bottom:6px}
+.achips button,.apol button{height:32px;padding:0 11px;border-radius:99px;background:#ebe6d8;color:var(--ink);font-weight:700;font-size:13px}
+.achips button[aria-pressed=true]{background:#2a6fdb;color:#fff}
+.achips button[data-a="-"][aria-pressed=true]{background:#6a7486}
+.apol button[data-s="1"][aria-pressed=true]{background:#2f8a4f;color:#fff}
+.apol button[data-s="-1"][aria-pressed=true]{background:#c4553f;color:#fff}
+#reflArea{background:#fff1cc;border-radius:12px;padding:4px 10px 8px;margin:0 0 12px}
+#reflArea .ahint{font-weight:800;font-size:13px;margin:6px 0 0}
+#reflArea .arow{border:0;padding-bottom:2px}
 .wbox{background:rgba(0,0,0,.035);border-radius:14px;padding:10px 12px}
 .wbox h3{margin:0 0 6px;font:800 13px/1.2 Nunito,system-ui,sans-serif;color:var(--soft);letter-spacing:.03em;text-transform:uppercase}
 .wcloud{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;font-family:Caveat,cursive;font-weight:700;line-height:1.05}
@@ -319,6 +343,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:#1d4450}
     <div class="field"><label>PIN zum Öffnen</label><span class="row" style="gap:6px"><span class="small" id="pinState"></span><button class="btn sm" id="pinSet">Festlegen</button><button class="btn sm" id="pinOff" hidden>Entfernen</button></span></div>
     <div class="field" id="shotRow" hidden><label for="shotOn">Screenshots erlauben</label><input type="checkbox" id="shotOn"></div>
     <div class="field" id="bioRow"><label>Fingerabdruck</label><span class="row" style="gap:6px"><span class="small" id="bioState"></span><button class="btn sm" id="bioSet">Einrichten</button></span></div>
+    <div class="field"><label>Begriffe den Bedürfnissen zuordnen</label><button class="btn sm" id="areaAll">Zuordnen</button></div>
     <div class="field"><label for="driveOn">Google-Drive-Sicherung</label><input type="checkbox" id="driveOn"></div>
     <div class="row" style="justify-content:space-between;align-items:center;padding:8px 0"><span class="small" id="driveState"></span><span><button class="btn sm" id="driveRestore" hidden>Wiederherstellen</button> <button class="btn sm" id="driveNow">Jetzt sichern</button></span></div>
     <div class="field" id="updRow" hidden><label>App-Version <span class="small" id="updVer"></span></label><button class="btn sm" id="updBtn">Nach Updates suchen</button></div>
@@ -333,6 +358,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:#1d4450}
     <h2 id="reflQ"></h2>
     <p class="preview" id="reflPrev"></p>
     <div class="chips" id="chips"></div>
+    <div id="reflArea" hidden></div>
     <form class="add" id="addForm"><input id="addIn" maxlength="40" placeholder="Eigenes ergänzen …" autocomplete="off"><button class="btn" type="submit">Hinzufügen</button></form>
     <div class="row"><button class="btn" id="reflClear">Leeren</button><button class="btn main" id="reflDone">Fertig</button></div>
   </div>
@@ -344,8 +370,17 @@ input[type=checkbox]{width:22px;height:22px;accent-color:#1d4450}
     <div class="chart" id="chart"></div>
     <div class="dist" id="dist"></div>
     <div class="stats" id="stats"></div>
+    <div class="wbox needbox" id="needs" hidden></div>
     <div class="words" id="words"></div>
     <div class="row" style="margin-top:12px"><span class="note" style="margin:0 auto 0 0;align-self:center">Tippe auf einen Punkt, um den Tag aufzuschlagen.</span><button class="btn main" id="histClose">Schließen</button></div>
+  </div>
+</div>
+<div class="veil" id="areaVeil" hidden>
+  <div class="card" role="dialog" aria-modal="true" aria-labelledby="areaTitle">
+    <h2 id="areaTitle">Bereiche zuordnen</h2>
+    <p>Zu welchem Bedürfnis gehört der Begriff? Mehrere sind möglich. „keiner“ zählt im Netz nicht mit.</p>
+    <div id="areaList"></div>
+    <div class="row" style="margin-top:12px"><button class="btn main" id="areaDone">Fertig</button></div>
   </div>
 </div>
 <div class="veil" id="edVeil" hidden>
@@ -456,6 +491,45 @@ function noDelete(k, item) {
   toast('Notizen kannst du nur bis zum nächsten Tag ändern oder löschen.');
 }
 function lockToast(k) { toast(lockOf(k) === 'future' ? 'Diese Seite ist noch nicht dran.' : 'Im Tagebuch kannst du nur den gestrigen Tag nachträglich bearbeiten.'); }
+/* ---------- Bedürfnis-Netz: Begriffe der Rückblick-Sätze den sechs Bereichen zuordnen ---------- */
+const AREAS = [{k: 'gb', n: 'Grundbedürfnisse'}, {k: 'sinn', n: 'Sinnhaftigkeit'}, {k: 'auto', n: 'Autonomie'}, {k: 'komp', n: 'Kompetenz'}, {k: 'bind', n: 'Bindung'}, {k: 'lf', n: 'Lebensfreude'}]; // im Uhrzeigersinn ab oben
+const AREA_WORDS = { // 'f+'/'f-' = Gefühle, die den Bereich nähren bzw. belasten; k = Kraftspender; b = Belastungen
+  gb: {'f+': ['entspannt', 'ruhig', 'ausgeruht', 'erholt', 'fit'], 'f-': ['müde', 'gestresst', 'gereizt', 'erschöpft', 'krank', 'angespannt', 'unruhig'],
+    k: ['Bewegung', 'die Natur', 'Ruhe für mich', 'gutes Essen', 'guter Schlaf', 'Sport', 'ein Spaziergang', 'ein Mittagsschlaf', 'Feierabend', 'ein Bad', 'Zärtlichkeit', 'Zeit für mich'],
+    b: ['zu wenig Schlaf', 'meine Gesundheit', 'Schmerzen', 'keine Pause', 'ungesundes Essen', 'eine unruhige Nacht', 'keine Zeit für mich']},
+  sinn: {'f+': ['dankbar', 'motiviert', 'erfüllt', 'inspiriert', 'hoffnungsvoll'], 'f-': ['gelangweilt', 'leer', 'sinnlos', 'orientierungslos'],
+    k: ['meine Arbeit', 'jemandem geholfen', 'etwas Sinnvolles getan', 'nach meinen Werten gelebt', 'Glaube oder Meditation', 'ein Ehrenamt'],
+    b: ['sinnlose Aufgaben', 'gegen meine Werte gehandelt', 'die Nachrichten']},
+  auto: {'f+': ['frei', 'selbstbestimmt', 'unabhängig', 'mutig'], 'f-': ['gestresst', 'gereizt', 'ängstlich', 'fremdbestimmt', 'eingeengt', 'ohnmächtig', 'wütend'],
+    k: ['Ruhe für mich', 'Zeit für mich', 'eine eigene Entscheidung', 'freie Zeit', 'Nein gesagt'],
+    b: ['die Arbeit', 'Zeitdruck', 'zu viele Termine', 'Geldsorgen', 'zu viel zu tun', 'Erwartungen anderer', 'Fremdbestimmung', 'keine Zeit für mich']},
+  komp: {'f+': ['stolz', 'fähig', 'selbstbewusst', 'erfolgreich'], 'f-': ['überfordert', 'unsicher', 'unfähig', 'beschämt', 'hilflos', 'wertlos'],
+    k: ['ein Erfolg', 'meine Arbeit', 'etwas geschafft', 'ein Lob', 'etwas Neues gelernt', 'ein Problem gelöst', 'Anerkennung'],
+    b: ['Schule oder Uni', 'ein Misserfolg', 'Kritik', 'Überforderung', 'ein Fehler', 'keine Anerkennung']},
+  bind: {'f+': ['verliebt', 'geliebt', 'verbunden', 'geborgen', 'gesehen'], 'f-': ['einsam', 'verletzt', 'abgelehnt', 'unverstanden', 'eifersüchtig'],
+    k: ['meine Familie', 'meine Freunde', 'mein Partner', 'ein gutes Gespräch', 'mein Haustier', 'Zärtlichkeit', 'eine Umarmung', 'meine Kinder', 'ein Treffen mit Freunden', 'ein Anruf', 'Unterstützung'],
+    b: ['ein Streit', 'Einsamkeit', 'Sorgen um jemanden', 'ein Missverständnis', 'Ärger mit jemandem', 'ein Abschied oder Verlust']},
+  lf: {'f+': ['froh', 'verliebt', 'neugierig', 'fröhlich', 'glücklich', 'begeistert', 'verspielt', 'lebendig'], 'f-': ['traurig', 'gelangweilt', 'lustlos', 'niedergeschlagen', 'freudlos'],
+    k: ['die Natur', 'Musik', 'ein Hobby', 'mein Haustier', 'ein Ausflug', 'Lachen', 'kreativ sein', 'Tanzen', 'ein gutes Buch', 'ein Film oder eine Serie', 'die Sonne', 'etwas Neues ausprobiert', 'Spielen'],
+    b: ['das Wetter', 'Langeweile', 'nur Pflichten', 'kein Spaß']}
+};
+const AREA_NONE = {f: ['nachdenklich'], k: [], b: ['nichts Besonderes']}; // bewusst ohne Bereich
+const AREA_DEF = {f: {}, k: {}, b: {}}, AREA_ORDER = {f: [], k: [], b: []};
+Object.entries(AREA_WORDS).forEach(([a, g]) => Object.entries(g).forEach(([q, ws]) => {
+  const key = q[0], s = q === 'f-' || q === 'b' ? -1 : 1;
+  ws.forEach(w => {
+    const l = w.toLowerCase(), e = AREA_DEF[key][l] = AREA_DEF[key][l] || {a: [], s};
+    if (!e.a.includes(a)) e.a.push(a);
+    if (!AREA_ORDER[key].includes(w)) AREA_ORDER[key].push(w);
+  });
+}));
+Object.entries(AREA_NONE).forEach(([q, ws]) => ws.forEach(w => { AREA_DEF[q][w.toLowerCase()] = {a: [], s: 1}; }));
+function areaOf(q, w) { // {a: [Bereiche], s: +1 nährt / -1 belastet} oder null = noch nicht zugeordnet
+  const own = settings.areas && settings.areas[q] && settings.areas[q][w];
+  const e = own || AREA_DEF[q][String(w).toLowerCase()];
+  if (!e) return null;
+  return {a: e.a || [], s: q === 'k' ? 1 : q === 'b' ? -1 : (e.s < 0 ? -1 : 1)};
+}
 const REFL = [
   {k: 'f', a: 'Heute habe ich mich', b: 'gefühlt.', q: 'Wie hast du dich heute gefühlt?',
    o: ['froh', 'entspannt', 'dankbar', 'stolz', 'motiviert', 'verliebt', 'ruhig', 'neugierig', 'müde', 'gestresst', 'traurig', 'ängstlich', 'gereizt', 'einsam', 'überfordert', 'gelangweilt', 'nachdenklich', 'unsicher']},
@@ -464,6 +538,7 @@ const REFL = [
   {k: 'b', a: 'Belastet hat mich heute', b: '.', q: 'Was hat dich heute belastet?',
    o: ['nichts Besonderes', 'die Arbeit', 'Zeitdruck', 'zu viele Termine', 'ein Streit', 'zu wenig Schlaf', 'Geldsorgen', 'meine Gesundheit', 'Einsamkeit', 'Schule oder Uni', 'die Nachrichten', 'das Wetter']}
 ];
+REFL.forEach(q => AREA_ORDER[q.k].forEach(w => { if (!q.o.some(o => o.toLowerCase() === w.toLowerCase())) q.o.push(w); })); // mehr Vorschläge, alle einem Bereich zugeordnet
 const joinDe = a => a.length < 2 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' und ' + a[a.length - 1];
 const WD = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
 const MO = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
@@ -654,7 +729,7 @@ function updateStoreNote() {
 
 /* ---------- Zustand ---------- */
 const saved = lsGet('settings'); if (saved) settings = {...settings, ...saved};
-function fixSettings() { const l = settings.lists || {}; settings.lists = {f: [].concat(l.f || []), k: [].concat(l.k || []), b: [].concat(l.b || [])}; settings.cover = {title: 'Mein Tagebuch', color: '#b4473a', sub: '', ...(settings.cover || {})}; settings.cover.stickers = Array.isArray(settings.cover.stickers) ? settings.cover.stickers : []; settings.nbCover = {title: 'Mein Notizbuch', color: '#2f5d8a', sub: '', ...(settings.nbCover || {})}; settings.nbCover.stickers = Array.isArray(settings.nbCover.stickers) ? settings.nbCover.stickers : []; settings.drive = {on: false, last: '', files: [], folder: '', ...(settings.drive || {})}; }
+function fixSettings() { const ar = settings.areas || {}; settings.areas = {f: {...(ar.f || {})}, k: {...(ar.k || {})}, b: {...(ar.b || {})}}; const l = settings.lists || {}; settings.lists = {f: [].concat(l.f || []), k: [].concat(l.k || []), b: [].concat(l.b || [])}; settings.cover = {title: 'Mein Tagebuch', color: '#b4473a', sub: '', ...(settings.cover || {})}; settings.cover.stickers = Array.isArray(settings.cover.stickers) ? settings.cover.stickers : []; settings.nbCover = {title: 'Mein Notizbuch', color: '#2f5d8a', sub: '', ...(settings.nbCover || {})}; settings.nbCover.stickers = Array.isArray(settings.nbCover.stickers) ? settings.nbCover.stickers : []; settings.drive = {on: false, last: '', files: [], folder: '', ...(settings.drive || {})}; }
 fixSettings();
 let cur = todayKey();        // ein Tag auf der sichtbaren Seite / Doppelseite
 let spread = true, pageW = 400, pageH = 580, gutter = 40, u = .4;
@@ -1443,7 +1518,7 @@ let rK = null, rQ = null;
 function openRefl(k, q) {
   rK = k; rQ = q; pushHist(k);
   const d = ensure(k); d.refl = d.refl || {};
-  $('#reflQ').textContent = q.q; $('#addIn').value = '';
+  $('#reflQ').textContent = q.q; $('#addIn').value = ''; $('#reflArea').hidden = true;
   drawChips(); $('#reflVeil').hidden = false;
 }
 function drawChips() {
@@ -1486,6 +1561,9 @@ $('#addForm').addEventListener('submit', ev => {
   if (!known) { settings.lists[rQ.k].push(w); saveSettings(); }
   $('#addIn').value = '';
   toggleWord(known || w, true);
+  if (!areaOf(rQ.k, known || w)) { // neuer eigener Begriff: gleich nach dem Bereich fragen
+    const ra = $('#reflArea'); ra.innerHTML = '<p class="ahint">Zu welchem Bedürfnis gehört das?</p>'; ra.appendChild(areaRow(rQ.k, known || w)); ra.hidden = false;
+  }
 });
 $('#reflClear').onclick = () => { days[rK].refl[rQ.k] = []; touch(rK); drawChips(); };
 $('#reflDone').onclick = () => { $('#reflVeil').hidden = true; render(); };
@@ -1670,8 +1748,120 @@ function openHist() {
   document.querySelectorAll('#rangeSeg button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.r === range));
   $('#histVeil').hidden = false;
   if (!chartRO) { chartRO = new ResizeObserver(() => { if (!$('#histVeil').hidden) drawChart(); }); chartRO.observe($('#chart')); }
-  drawChart(); drawWords();
+  drawChart(); drawWords(); drawNeeds();
 }
+/* Bedürfnis-Netz: jeder Bereich ist wie ein Akku. Einträge laden ihn auf (bzw. die Belastung), danach verblasst ihr Gewicht
+   jeden Tag (nach AREA_HALF Tagen zählt ein Eintrag noch halb). Füllstand = 1 - e^(-Summe / AREA_K), damit es erst bei
+   regelmäßigen Erwähnungen bis zum Rand reicht. */
+const AREA_HALF = 10, AREA_K = 3, AREA_DAYS = 150;
+const QNAME = {f: 'Gefühl', k: 'Kraftspender', b: 'Belastung'};
+let needsRun = 0, needSel = null;
+async function areaData() {
+  const t = todayKey(), keys = [];
+  for (let i = 0; i < AREA_DAYS; i++) keys.push(addDays(t, -i));
+  for (let i = 0; i < keys.length; i += 25) await Promise.all(keys.slice(i, i + 25).map(loadDay));
+  const at = ref => {
+    const pos = {}, neg = {}; AREAS.forEach(a => { pos[a.k] = 0; neg[a.k] = 0; });
+    keys.forEach(k => {
+      const age = dayIdx(ref) - dayIdx(k), r = days[k] && days[k].refl; if (age < 0 || !r) return;
+      const wt = Math.pow(0.5, age / AREA_HALF);
+      ['f', 'k', 'b'].forEach(q => (r[q] || []).forEach(w => { const e = areaOf(q, w); if (e) e.a.forEach(a => { (e.s > 0 ? pos : neg)[a] += wt; }); }));
+    });
+    const fill = o => Object.fromEntries(Object.entries(o).map(([a, v]) => [a, 1 - Math.exp(-v / AREA_K)]));
+    return {pos: fill(pos), neg: fill(neg)};
+  };
+  const open = [], seen = new Set(), det = {}; AREAS.forEach(a => { det[a.k] = {pos: {}, neg: {}}; });
+  const addOpen = (q, w) => { const id = q + '|' + w; if (!seen.has(id) && !areaOf(q, w)) { seen.add(id); open.push([q, w]); } };
+  let empty = 0;
+  keys.forEach((k, i) => {
+    const r = days[k] && days[k].refl, has = r && ['f', 'k', 'b'].some(q => (r[q] || []).length);
+    if (i < 14 && !has) empty++;
+    if (!r) return;
+    ['f', 'k', 'b'].forEach(q => (r[q] || []).forEach(w => {
+      addOpen(q, w);
+      const e = areaOf(q, w); if (!e || i >= 30) return;
+      e.a.forEach(a => { const m = det[a][e.s > 0 ? 'pos' : 'neg']; m[w] = (m[w] || 0) + 1; });
+    }));
+  });
+  ['f', 'k', 'b'].forEach(q => (settings.lists[q] || []).forEach(w => addOpen(q, w)));
+  return {now: at(t), before: at(addDays(t, -28)), open, empty, det};
+}
+async function drawNeeds() {
+  const run = ++needsRun, box = $('#needs');
+  const D = await areaData(); if (run !== needsRun) return;
+  const W = 360, H = 300, cx = W / 2, cy = H / 2 + 4, R = 105, n = AREAS.length;
+  const ang = i => -Math.PI / 2 + i * 2 * Math.PI / n, P = (i, f) => [cx + Math.cos(ang(i)) * R * f, cy + Math.sin(ang(i)) * R * f];
+  const poly = (o, extra) => `<polygon points="${AREAS.map((a, i) => P(i, Math.max(0.02, o[a.k])).map(v => v.toFixed(1)).join(',')).join(' ')}" ${extra}/>`;
+  let svg = '';
+  [0.25, 0.5, 0.75, 1].forEach(f => { svg += `<polygon points="${AREAS.map((a, i) => P(i, f).join(',')).join(' ')}" fill="none" stroke="#d9d2bf" stroke-width="1" ${f < 1 ? 'stroke-dasharray="2 4"' : ''}/>`; });
+  AREAS.forEach((a, i) => { const [x, y] = P(i, 1); svg += `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="#d9d2bf"/>`; });
+  svg += poly(D.before.pos, 'fill="none" stroke="#2f8a4f" stroke-width="1.5" stroke-dasharray="4 4" opacity=".7"');
+  svg += poly(D.before.neg, 'fill="none" stroke="#c4553f" stroke-width="1.5" stroke-dasharray="4 4" opacity=".7"');
+  svg += poly(D.now.neg, 'fill="rgba(196,85,63,.28)" stroke="#c4553f" stroke-width="2.5" stroke-linejoin="round"');
+  svg += poly(D.now.pos, 'fill="rgba(47,138,79,.32)" stroke="#2f8a4f" stroke-width="2.5" stroke-linejoin="round"');
+  AREAS.forEach((a, i) => {
+    const [x, y] = P(i, 1.17), c = Math.cos(ang(i)), anchor = Math.abs(c) < 0.2 ? 'middle' : c > 0 ? 'start' : 'end';
+    svg += `<g class="nax" data-a="${a.k}"><rect x="${x - 70}" y="${y - 14}" width="140" height="26" fill="transparent"/><text x="${x}" y="${y + 5}" text-anchor="${anchor}" font-size="13.5" font-weight="800" fill="${needSel === a.k ? '#2a6fdb' : '#4b5567'}" font-family="Nunito,sans-serif">${a.n}</text></g>`;
+  });
+  const lowP = AREAS.slice().sort((a, b) => D.now.pos[a.k] - D.now.pos[b.k])[0], hiN = AREAS.slice().sort((a, b) => D.now.neg[b.k] - D.now.neg[a.k])[0];
+  const any = AREAS.some(a => D.now.pos[a.k] > 0.01 || D.now.neg[a.k] > 0.01);
+  let html = `<h3>Bedürfnisse · Stand heute</h3><svg viewBox="-40 0 ${W + 80} ${H}" role="img" aria-label="Netzdiagramm der Bedürfnisse">${svg}</svg>
+    <div class="nlegend"><span><i style="background:rgba(47,138,79,.6)"></i>genährt</span><span><i style="background:rgba(196,85,63,.55)"></i>belastet</span><span><i class="dash"></i>vor 4 Wochen</span></div>`;
+  html += any ? `<p class="nnote">Am wenigsten genährt: <b>${lowP.n}</b>${D.now.neg[hiN.k] > 0.05 ? ' · Am stärksten belastet: <b>' + hiN.n + '</b>' : ''}</p>` : '<p class="nnote">Noch keine zugeordneten Einträge. Das Netz füllt sich mit deinen Rückblick-Sätzen.</p>';
+  html += `<p class="nnote small">Einträge verblassen mit der Zeit: Nach ${AREA_HALF} Tagen zählt einer noch halb. Tippe auf einen Bereich für Details.</p>`;
+  if (D.empty >= 3) html += `<p class="nnote small">An ${D.empty} der letzten 14 Tage kein Rückblick. Das Netz zeigt dann eher „wenig erwähnt“ als „schlecht“.</p>`;
+  if (D.open.length) html += `<div class="nask"><span>${D.open.length === 1 ? '1 Begriff ist' : D.open.length + ' Begriffe sind'} noch keinem Bereich zugeordnet.</span><button class="btn sm main" id="needAssign">Zuordnen</button></div>`;
+  if (needSel) {
+    const d = D.det[needSel], a = AREAS.find(x => x.k === needSel), fmt = m => { const l = Object.entries(m).sort((x, y) => y[1] - x[1]); return l.length ? l.map(([w, c]) => w + (c > 1 ? ' (' + c + '×)' : '')).join(', ') : '–'; };
+    html += `<div class="ndet"><b>${a.n}</b> in den letzten 30 Tagen<br><span style="color:#2f8a4f">Genährt durch:</span> ${esc(fmt(d.pos))}<br><span style="color:#c4553f">Belastet durch:</span> ${esc(fmt(d.neg))}</div>`;
+  }
+  box.innerHTML = html; box.hidden = false;
+  box._open = D.open;
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+$('#needs').addEventListener('click', ev => {
+  const g = ev.target.closest('.nax'); if (g) { needSel = needSel === g.dataset.a ? null : g.dataset.a; drawNeeds(); return; }
+  if (ev.target.closest('#needAssign')) openAreas($('#needs')._open || [], true);
+});
+/* Zuordnen: eine Zeile je Begriff mit den sechs Bereichen (mehrere möglich), „keiner“ und bei Gefühlen „tut gut / belastet“ */
+function areaRow(q, w) {
+  const e = areaOf(q, w), row = document.createElement('div'); row.className = 'arow'; row.dataset.q = q; row.dataset.w = w;
+  let h = `<div class="aw"><b>${esc(w)}</b><small>${QNAME[q]}</small></div>`;
+  if (q === 'f') h += `<div class="apol"><button data-s="1" aria-pressed="${!!e && e.s > 0}">tut gut</button><button data-s="-1" aria-pressed="${!!e && e.s < 0}">belastet</button></div>`;
+  h += '<div class="achips">' + AREAS.map(a => `<button data-a="${a.k}" aria-pressed="${!!e && e.a.includes(a.k)}">${a.n}</button>`).join('') + `<button data-a="-" aria-pressed="${!!e && !e.a.length}">keiner</button></div>`;
+  row.innerHTML = h; return row;
+}
+function areaClick(ev) {
+  const b = ev.target.closest('button'), row = ev.target.closest('.arow'); if (!b || !row) return;
+  const q = row.dataset.q, w = row.dataset.w, cur = areaOf(q, w);
+  const e = {a: cur ? cur.a.slice() : [], s: cur ? cur.s : 1};
+  if (b.dataset.s) e.s = +b.dataset.s;
+  else if (b.dataset.a === '-') e.a = [];
+  else if (b.dataset.a) { const i = e.a.indexOf(b.dataset.a); if (i >= 0) e.a.splice(i, 1); else e.a.push(b.dataset.a); }
+  else return;
+  settings.areas[q] = settings.areas[q] || {}; settings.areas[q][w] = e; saveSettings();
+  row.replaceWith(areaRow(q, w));
+}
+let areaFromHist = false;
+function openAreas(list, fromHist) {
+  areaFromHist = !!fromHist;
+  const box = $('#areaList'); box.innerHTML = '';
+  if (!list.length) box.innerHTML = '<p>Keine Begriffe vorhanden.</p>';
+  list.forEach(([q, w]) => box.appendChild(areaRow(q, w)));
+  $('#areaVeil').hidden = false; $('#areaVeil .card').scrollTop = 0;
+}
+$('#areaList').addEventListener('click', areaClick);
+$('#areaDone').onclick = () => { $('#areaVeil').hidden = true; if (areaFromHist && !$('#histVeil').hidden) drawNeeds(); };
+$('#reflArea').addEventListener('click', areaClick);
+$('#areaAll').onclick = async () => { // Einstellungen: alle eigenen und benutzten Begriffe
+  const t = todayKey(), seen = new Set(), list = [];
+  const add = (q, w) => { const id = q + '|' + w; if (!seen.has(id)) { seen.add(id); list.push([q, w]); } };
+  ['f', 'k', 'b'].forEach(q => (settings.lists[q] || []).forEach(w => add(q, w)));
+  for (let i = 0; i < AREA_DAYS; i += 25) await Promise.all(Array.from({length: 25}, (_, j) => loadDay(addDays(t, -(i + j)))));
+  for (let i = 0; i < AREA_DAYS; i++) { const r = days[addDays(t, -i)] && days[addDays(t, -i)].refl; if (r) ['f', 'k', 'b'].forEach(q => (r[q] || []).forEach(w => add(q, w))); }
+  list.sort((a, b) => 'fkb'.indexOf(a[0]) - 'fkb'.indexOf(b[0]) || a[1].localeCompare(b[1], 'de'));
+  $('#setVeil').hidden = true; openAreas(list, false);
+};
 $('#histBtn').onclick = openHist;
 $('#histClose').onclick = () => { $('#histVeil').hidden = true; };
 $('#histVeil').addEventListener('click', ev => { if (ev.target === $('#histVeil')) $('#histVeil').hidden = true; });
@@ -2714,6 +2904,7 @@ window.Ringbuch.onBack = () => {
   if (!$('#cropVeil').hidden) { $('#cropCancel').click(); return true; }
   if (!$('#edVeil').hidden) { $('#edDone').click(); return true; }
   if (!$('#reflVeil').hidden) { $('#reflDone').click(); return true; }
+  if (!$('#areaVeil').hidden) { $('#areaDone').click(); return true; }
   if (!$('#histVeil').hidden) { $('#histClose').click(); return true; }
   if (!$('#setVeil').hidden) { $('#setClose').click(); return true; }
   if (!$('#moodVeil').hidden) { $('#moodVeil').hidden = true; return true; }

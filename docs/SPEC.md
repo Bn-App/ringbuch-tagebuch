@@ -234,6 +234,13 @@ ProGuard-Regel nicht vergessen: `-keepclassmembers class de.ringbuch.bridge.Nati
 - Speicherung: Bild je Blatt als Asset (App) bzw. lokal (Browser), Liste der Blätter im Dokument `data/users/<uid>/pad`. Damit in der Drive-Sicherung enthalten.
 - „Einkleben" legt die Zeichnung ohne leeren Rand als Sticker auf die aktuelle Notizbuchseite (mit Datumsstempel).
 
+## 8c. Bedürfnis-Netz im Stimmungsverlauf
+- Netzdiagramm mit sechs Bereichen (Grundbedürfnisse, Sinnhaftigkeit, Autonomie, Kompetenz, Bindung, Lebensfreude), Stand heute; gestrichelt der Stand vor 4 Wochen.
+- Grüne Fläche = genährt (Kraftspender, Gefühle „tut gut“), rote Fläche = belastet (Belastungen, Gefühle „belastet“).
+- Jeder Begriff der Rückblick-Sätze ist einem oder mehreren Bereichen zugeordnet (eingebaute Vorschläge, eigene Begriffe fragt die App einmal ab; Zuordnungen in `settings.areas`, änderbar in den Einstellungen). „keiner“ zählt nicht.
+- Verblassen: Gewicht eines Eintrags halbiert sich alle 10 Tage; Füllstand = 1 − e^(−Summe/3). Wer einen Bereich länger nicht erwähnt, sieht ihn sinken.
+- Antippen eines Bereichs zeigt, welche Begriffe ihn in den letzten 30 Tagen genährt bzw. belastet haben.
+
 ## 9. Meilensteine
 
 1. **M1 Hülle:** Projekt, WebView mit `ringbuch.html`, Shim mit lokalem Speicher, Fotoauswahl, Zurück-Taste. Erste signierte Release-APK über den Workflow (`v0.1.0`) und Installation auf dem Fold.
