@@ -912,8 +912,8 @@ function showDel(e, k, t) {
   moveBtn = document.createElement('button'); moveBtn.className = 'txmove'; moveBtn.textContent = '✥'; moveBtn.setAttribute('aria-label', 'Text verschieben');
   moveBtn.onpointerdown = ev => startMove(ev, e, k, t);
   e.closest('.page').appendChild(delBtn); e.closest('.page').appendChild(moveBtn);
-  if (e.querySelector('a.yt')) { // YouTube-Karte: zusätzlich drehen
-    rotBtn = document.createElement('button'); rotBtn.className = 'txmove'; rotBtn.textContent = '↻'; rotBtn.setAttribute('aria-label', 'Karte drehen');
+  if (t.em || e.querySelector('a.yt')) { // YouTube-Kassette und Smiley: zusätzlich drehen
+    rotBtn = document.createElement('button'); rotBtn.className = 'txmove'; rotBtn.textContent = '↻'; rotBtn.setAttribute('aria-label', t.em ? 'Smiley drehen' : 'Kassette drehen');
     rotBtn.onpointerdown = ev => startRotate(ev, e, k, t);
     e.closest('.page').appendChild(rotBtn);
   }
