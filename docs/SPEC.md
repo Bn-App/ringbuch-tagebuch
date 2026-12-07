@@ -238,6 +238,7 @@ ProGuard-Regel nicht vergessen: `-keepclassmembers class de.ringbuch.bridge.Nati
 - Netzdiagramm mit sechs Bereichen (Grundbedürfnisse, Sinnhaftigkeit, Autonomie, Kompetenz, Bindung, Lebensfreude), Stand heute; gestrichelt der Stand vor 4 Wochen.
 - Grüne Fläche = genährt (Kraftspender, Gefühle „tut gut“), rote Fläche = belastet (Belastungen, Gefühle „belastet“).
 - Jeder Begriff der Rückblick-Sätze ist einem oder mehreren Bereichen zugeordnet (eingebaute Vorschläge, eigene Begriffe fragt die App einmal ab; Zuordnungen in `settings.areas`, änderbar in den Einstellungen). „keiner“ zählt nicht.
+- Start in der Mitte: Am ersten Tag mit Rückblick bekommt jeder Bereich einen Grundstock, der genau halb füllt (verblasst wie ein Eintrag).
 - Verblassen: Gewicht eines Eintrags halbiert sich alle 10 Tage; Füllstand = 1 − e^(−Summe/3). Grün = Füllstand(Genährtes) · (1 − ¼ · Füllstand(Belastungen)): Belastungen drücken das Genährte höchstens um ein Viertel, nie auf null; Rot zeigt die Belastungen allein. Wer einen Bereich länger nicht erwähnt, sieht ihn sinken.
 - Antippen eines Bereichs zeigt, welche Begriffe ihn in den letzten 30 Tagen genährt bzw. belastet haben.
 
