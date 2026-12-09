@@ -735,7 +735,7 @@ fixSettings();
 let cur = todayKey();        // ein Tag auf der sichtbaren Seite / Doppelseite
 let spread = true, pageW = 400, pageH = 580, gutter = 40, u = .4;
 let closed = true, solo = !!lsGet('solo'), wide = true, zoom = false;
-let tool = 'hand', color = COLORS[0], size = 1, penSeen = false, active = cur, busy = false;
+let tool = 'hand', color = COLORS[0], size = 1, autoPen = false, lastPenAt = 0, active = cur, busy = false;
 const hist = {};
 let snoozeUntil = 0, promptedFor = null;
 let fold = null; // Android-App meldet die Faltkante: {state, orientation, x, y, width, height} in CSS-Pixeln des Fensters, sonst null
@@ -1209,9 +1209,8 @@ function wirePage(el, k) {
   el.addEventListener('pointerdown', ev => {
     active = k;
     if (ev.target.closest('.mood,.corner,.txdel,.tx,.blank')) return;
-    if (ev.pointerType === 'pen') penSeen = true;
     const drawTool = tool === 'pen' || tool === 'marker' || tool === 'eraser';
-    if (!drawTool || (penSeen && ev.pointerType === 'touch')) return; // Finger blättert, wenn ein Stift benutzt wird
+    if (!drawTool || palmTouch(ev)) return;
     if (!canEdit(k)) { lockToast(k); return; }
     ev.preventDefault(); ev.stopPropagation();
     active = k; el.setPointerCapture(ev.pointerId);
@@ -1474,13 +1473,25 @@ function animate(old, nw, dir) {
     leaf.addEventListener('transitionend', fin); setTimeout(fin, 900);
   });
 }
-// Wischen zum Blättern (Blättern-Werkzeug, oder Finger wenn ein Stift erkannt wurde)
+/* S Pen automatisch: Mit dem Stift auf der Seite wird aus „Blättern“ von selbst der Stift. Der Finger schaltet dann wieder
+   auf „Blättern“ zurück. Wer den Stift bewusst in der Leiste gewählt hat, behält ihn auch für den Finger.
+   Berührungen kurz nach Stift-Ereignissen (auch Schweben) gelten als Handballen und werden ignoriert. */
+const palmTouch = ev => ev.pointerType === 'touch' && Date.now() - lastPenAt < 700;
+document.addEventListener('pointermove', ev => { if (ev.pointerType === 'pen') lastPenAt = Date.now(); }, true);
+desk.addEventListener('pointerdown', ev => {
+  if (closed) return;
+  if (ev.pointerType === 'pen') {
+    lastPenAt = Date.now();
+    if (tool === 'hand' && ev.target.closest('.page')) { tool = 'pen'; autoPen = true; syncTools(); }
+  } else if (ev.pointerType === 'touch' && autoPen && !palmTouch(ev)) { tool = 'hand'; autoPen = false; syncTools(); }
+}, true);
+// Wischen zum Blättern (Blättern-Werkzeug, oder Finger nach automatischem Stift)
 {
   let sx = 0, sy = 0, on = false;
   desk.addEventListener('pointerdown', ev => {
     if (closed || ev.target.closest('.tx,.mood,.txdel,.blank')) return;
-    if (ev.pointerType === 'pen') penSeen = true;
-    if (tool === 'hand' || (penSeen && ev.pointerType === 'touch') || !ev.target.closest('.page')) { on = true; sx = ev.clientX; sy = ev.clientY; }
+    if (palmTouch(ev)) return;
+    if (tool === 'hand' || !ev.target.closest('.page')) { on = true; sx = ev.clientX; sy = ev.clientY; }
   });
   desk.addEventListener('pointerup', ev => {
     if (!on) return; on = false;
@@ -1623,6 +1634,7 @@ function syncTools() {
 }
 $('#tools').addEventListener('click', ev => {
   const t = ev.target.closest('[data-tool]');
+  if (t && !ringBypass && autoPen) autoPen = false; // bewusst gewählt
   if (t && !ringBypass && t.dataset.tool === tool && (tool === 'pen' || tool === 'marker')) { togglePalette(t); return; }
   if (t) pal.hidden = true;
   if (t) { const was = tool; tool = t.dataset.tool; syncTools(); if (['text', 'sticker'].includes(was) || ['text', 'sticker'].includes(tool)) render(); if (tool === 'sticker') toast('Tippe auf eine Stelle der Seite, um ein Bild als Sticker einzukleben.'); }
