@@ -75,7 +75,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:8px 16px;margin:12px 0 4px}
 .stat b{display:block;font:700 30px/1.05 Caveat,cursive;color:var(--ink)}
 .stat span{font-size:13px;color:var(--soft)}
-.words{display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:10px;margin:14px 0 2px}
+.words{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 2px}
+.words>.wbox{flex:1 1 calc((42em - 100%) * 999);min-width:0} /* alle drei nebeneinander oder alle untereinander, nie 2+1 */
 .needbox{margin-top:14px}
 .nview{display:flex;width:max-content;margin:4px auto 2px}
 .needbox svg{width:100%;max-width:440px;display:block;margin:0 auto}
@@ -104,7 +105,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .wbox{background:rgba(0,0,0,.035);border-radius:14px;padding:10px 12px}
 .wbox h3{margin:0 0 6px;font:800 13px/1.2 Nunito,system-ui,sans-serif;color:var(--soft);letter-spacing:.03em;text-transform:uppercase}
 .wcloud{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;font-family:Caveat,cursive;font-weight:700;line-height:1.05}
-.wcloud span{white-space:nowrap}
+.wcloud span{white-space:nowrap;max-width:100%}
+.wcloud span.wrap{white-space:normal}
 .wcloud .none{font:500 14px/1.3 Nunito,system-ui,sans-serif;color:var(--soft)}
 .dist{display:flex;height:14px;border-radius:99px;overflow:hidden;margin:10px 0 4px;background:#ebe6d8}
 .dist i{display:block;height:100%}
@@ -129,6 +131,11 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .selbox{background:#f1ede1;border-radius:12px;padding:10px}
 .crop{position:relative;width:min(300px,100%);aspect-ratio:1;margin:0 auto 12px;background:repeating-conic-gradient(#e7e2d4 0 25%,#f5f2ea 0 50%) 0 0/20px 20px;border-radius:12px;touch-action:none;cursor:grab}
 .crop canvas{width:100%;height:100%;display:block}
+.cropcols{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.cropcols button,.cropcols label{width:30px;height:30px;border-radius:50%;border:2px solid rgba(0,0,0,.18);padding:0;cursor:pointer;position:relative;overflow:hidden}
+.cropcols [aria-pressed=true]{outline:3px solid #2a6fdb;outline-offset:2px}
+.cropcols label{background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red)}
+.cropcols input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
 .shapes{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:10px}
 .shapes button{height:40px;padding:0 12px;border-radius:10px;background:#ebe6d8;font-weight:700}
 .shapes button[aria-pressed=true]{background:#1d4450;color:#fff}
@@ -408,8 +415,10 @@ input[type=checkbox]{width:22px;height:22px;accent-color:#1d4450}
     <h2 id="cropT">Sticker zuschneiden</h2>
     <div class="shapes" id="shapes"></div>
     <div class="crop" id="cropBox"><canvas id="cropCv" width="600" height="600"></canvas></div>
-    <label class="small" for="cropZoom">Zoom</label><input type="range" id="cropZoom" min="100" max="400" value="100" style="width:100%;accent-color:#1d4450">
-    <label class="small" style="display:flex;gap:8px;align-items:center;margin:8px 0 14px"><input type="checkbox" id="cropBorder" checked> Weißer Rand wie ein Aufkleber</label>
+    <label class="small" for="cropZoom">Größe des Bildes</label><input type="range" id="cropZoom" min="30" max="400" value="100" style="width:100%;accent-color:#1d4450">
+    <label class="small" style="display:flex;gap:8px;align-items:center;margin:8px 0 6px"><input type="checkbox" id="cropBorder" checked> Rand wie ein Aufkleber</label>
+    <div class="small" style="margin:0 0 4px">Farbe von Rand und freier Fläche</div>
+    <div id="cropCols" class="cropcols"></div>
     <div class="row"><button class="btn" id="cropCancel">Abbrechen</button><button class="btn main" id="cropOk">Aufkleben</button></div>
   </div>
 </div>
@@ -1705,6 +1714,19 @@ async function drawWords() {
     });
     box.appendChild(card);
   });
+  fitWords();
+}
+/* Große Begriffe so weit verkleinern, dass sie ganz in ihre Wolke passen */
+function fitWords() {
+  document.querySelectorAll('#words .wcloud').forEach(cl => {
+    const W = cl.clientWidth; if (!W) return;
+    cl.querySelectorAll('span:not(.none)').forEach(e => {
+      if (!e.dataset.fs) e.dataset.fs = parseFloat(e.style.fontSize);
+      e.classList.remove('wrap'); e.style.fontSize = e.dataset.fs + 'px';
+      const w = e.scrollWidth;
+      if (w > W) { const fs = +e.dataset.fs, f = Math.max(Math.min(fs, 26), Math.floor(fs * W / w * 0.97)); /* nicht kleiner als die übrigen Wörter, sonst lieber umbrechen */ e.style.fontSize = f + 'px'; if (e.scrollWidth > W) e.classList.add('wrap'); }
+    });
+  });
 }
 function drawChart() {
   const box = $('#chart'), W = box.clientWidth, H = box.clientHeight;
@@ -1760,7 +1782,7 @@ function drawChart() {
 function openHist() {
   document.querySelectorAll('#rangeSeg button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.r === range));
   $('#histVeil').hidden = false;
-  if (!chartRO) { chartRO = new ResizeObserver(() => { if (!$('#histVeil').hidden) drawChart(); }); chartRO.observe($('#chart')); }
+  if (!chartRO) { chartRO = new ResizeObserver(() => { if (!$('#histVeil').hidden) { drawChart(); fitWords(); } }); chartRO.observe($('#chart')); }
   drawChart(); drawWords(); drawNeeds();
 }
 /* Bedürfnis-Netz: jeder Bereich ist wie ein Akku. Einträge laden ihn auf (bzw. die Belastung), danach verblasst ihr Gewicht
@@ -2114,7 +2136,8 @@ $('#openEd').onclick = () => { $('#setVeil').hidden = true; withPin(openEditor);
 
 /* Zuschneiden */
 const SHAPES = [['circle', 'Kreis'], ['round', 'Abgerundet'], ['square', 'Quadrat'], ['heart', 'Herz'], ['star', 'Stern'], ['flower', 'Blume'], ['hex', 'Sechseck'], ['cloud', 'Wolke'], ['bubble', 'Sprechblase'], ['drop', 'Tropfen']];
-let crop = {img: null, shape: 'circle', zoom: 1, ox: 0, oy: 0}, cropTarget = null;
+let crop = {img: null, shape: 'circle', zoom: 1, ox: 0, oy: 0, col: lsGet('stkCol') || '#ffffff'}, cropTarget = null;
+const CROP_COLS = ['#ffffff', '#f6efdc', '#1f2a30', '#f4c7c3', '#ffe08a', '#bfe3c6', '#bcd6f2', '#d9c6ef'];
 $('#shapes').innerHTML = SHAPES.map(([k, n]) => `<button data-s="${k}">${n}</button>`).join('');
 function shapePath(kind, S, inset) {
   const p = new Path2D(), c = S / 2, r = c - inset;
@@ -2157,9 +2180,10 @@ function shapePath(kind, S, inset) {
 function renderCrop(ctx, S, border) {
   ctx.clearRect(0, 0, S, S);
   const bw = border ? S * 0.045 : 0, inset = S * 0.06;
-  if (border) { ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.25)'; ctx.shadowBlur = S * 0.02; ctx.shadowOffsetY = S * 0.01; ctx.fillStyle = '#fff'; ctx.fill(shapePath(crop.shape, S, inset - bw)); ctx.restore(); }
+  if (border) { ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.25)'; ctx.shadowBlur = S * 0.02; ctx.shadowOffsetY = S * 0.01; ctx.fillStyle = crop.col; ctx.fill(shapePath(crop.shape, S, inset - bw)); ctx.restore(); }
   if (!crop.img) return;
   ctx.save(); ctx.clip(shapePath(crop.shape, S, inset));
+  ctx.fillStyle = crop.col; ctx.fillRect(0, 0, S, S); // freie Fläche, wenn das Bild kleiner ist als die Form
   const im = crop.img, base = Math.max(S / im.width, S / im.height) * crop.zoom;
   const w = im.width * base, h = im.height * base;
   ctx.drawImage(im, (S - w) / 2 + crop.ox * S, (S - h) / 2 + crop.oy * S, w, h);
@@ -2167,6 +2191,9 @@ function renderCrop(ctx, S, border) {
 }
 function drawCrop() {
   document.querySelectorAll('#shapes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === crop.shape));
+  const own = !CROP_COLS.includes(crop.col);
+  $('#cropCols').innerHTML = CROP_COLS.map(c => `<button data-c="${c}" style="background:${c}" aria-pressed="${c === crop.col}" aria-label="Farbe ${c}"></button>`).join('')
+    + `<label title="Eigene Farbe" aria-pressed="${own}"${own ? ` style="background:${crop.col}"` : ''}><input type="color" id="cropColIn" value="${crop.col}"></label>`;
   const c = $('#cropCv'); renderCrop(c.getContext('2d'), c.width, $('#cropBorder').checked);
 }
 /* Sticker-Bild: Foto aufnehmen oder aus der Galerie */
@@ -2185,13 +2212,17 @@ $('#cvFile').onchange = () => onPicked($('#cvFile'));
 function onPicked(inp) {
   const f = inp.files[0]; inp.value = ''; if (!f) return;
   const url = URL.createObjectURL(f), im = new Image();
-  im.onload = () => { crop = {img: im, shape: crop.shape, zoom: 1, ox: 0, oy: 0}; $('#cropZoom').value = 100; $('#cropVeil').hidden = false; drawCrop(); };
+  im.onload = () => { crop = {img: im, shape: crop.shape, zoom: 1, ox: 0, oy: 0, col: crop.col}; $('#cropZoom').value = 100; $('#cropVeil').hidden = false; drawCrop(); };
   im.onerror = () => toast('Dieses Bild kann ich nicht öffnen.');
   im.src = url;
 }
 $('#shapes').onclick = ev => { const b = ev.target.closest('button'); if (b) { crop.shape = b.dataset.s; drawCrop(); } };
 $('#cropZoom').oninput = () => { crop.zoom = $('#cropZoom').value / 100; drawCrop(); };
 $('#cropBorder').onchange = drawCrop;
+const setCropCol = c => { crop.col = c; lsSet('stkCol', c); drawCrop(); };
+$('#cropCols').onclick = ev => { const b = ev.target.closest('button'); if (b) setCropCol(b.dataset.c); };
+$('#cropCols').oninput = ev => { if (ev.target.id === 'cropColIn') { crop.col = ev.target.value; lsSet('stkCol', crop.col); const c = $('#cropCv'); renderCrop(c.getContext('2d'), c.width, $('#cropBorder').checked); } };
+$('#cropCols').onchange = ev => { if (ev.target.id === 'cropColIn') setCropCol(ev.target.value); };
 {
   let d = null;
   $('#cropBox').addEventListener('pointerdown', ev => { d = {x: ev.clientX, y: ev.clientY, ox: crop.ox, oy: crop.oy}; $('#cropBox').setPointerCapture(ev.pointerId); });
