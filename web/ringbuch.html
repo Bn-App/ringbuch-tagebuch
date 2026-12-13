@@ -2204,9 +2204,7 @@ function dlineHtml(k) {
   if (stepsOn() && stepsMap[k]) out.push('<span class="st">👣 ' + fmtSteps(stepsMap[k]) + '</span>');
   const w = wxOn() && wxMap[k];
   if (w) out.push(wxIcon(w.c) + ' ' + Math.round(w.hi) + '°');
-  const sc = scrOn() && scrMap[k];
-  if (sc) out.push('📱 ' + fmtDur(sc.ms));
-  if (photosOn() && photoCnt[k]) out.push('🖼 ' + photoCnt[k]);
+  // Bildschirmzeit und Fotos stehen nur in der Tageskarte, nicht in der Zeile
   const tg = dayTags(days[k] || {}).map(t => esc(t.i)).join(' ');
   if (tg) out.push(tg);
   return out.join(' · ');
