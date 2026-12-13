@@ -9,6 +9,7 @@ import de.ringbuch.drive.DriveBackup
 import de.ringbuch.drive.DriveBackupWorker
 import de.ringbuch.health.StepsReader
 import de.ringbuch.photos.DayPhotos
+import de.ringbuch.usage.ScreenTime
 import de.ringbuch.store.LocalStore
 import de.ringbuch.update.AppUpdater
 import de.ringbuch.update.UpdateInfo
@@ -72,6 +73,7 @@ class NativeBridge(
         if (method.startsWith("drive")) { driveCall(id, method); return }
         if (method.startsWith("steps")) { stepsCall(id, method, argsJson); return }
         if (method.startsWith("photos")) { photosCall(id, method, argsJson); return }
+        if (method.startsWith("screen")) { screenCall(id, method, argsJson); return }
         if (method == "ytTitle") { // Titel für YouTube-Karten (Netzwerk, getrennt von den Speicherzugriffen)
             scope.launch {
                 val title = runCatching { YoutubeTitle.fetch(JSONObject(argsJson).getString("url")) }.getOrNull()
@@ -195,6 +197,25 @@ class NativeBridge(
                     "photosCounts" -> resolve(id, true, if (host.photoAccess() == "none") "{}" else photos.counts(date("from"), date("to")).toString())
                     "photosDay" -> resolve(id, true, if (host.photoAccess() == "none") "[]" else photos.list(date("day")).toString())
                     "photosPlaces" -> resolve(id, true, if (host.photoAccess() == "none") "[]" else photos.places(date("day")).toString())
+                    else -> resolve(id, false, JSONObject.quote("Unbekannte Methode: $method"))
+                }
+            } catch (e: Exception) {
+                resolve(id, false, JSONObject.quote(e.message ?: e.javaClass.simpleName))
+            }
+        }
+    }
+
+    private val screen = ScreenTime(appContext)
+
+    /** Bildschirmzeit: screenStatus, screenOpenSettings, screenDaily {from,to}. */
+    private fun screenCall(id: String, method: String, argsJson: String) {
+        scope.launch {
+            try {
+                val a = JSONObject(argsJson)
+                when (method) {
+                    "screenStatus" -> resolve(id, true, JSONObject().put("granted", screen.granted()).toString())
+                    "screenOpenSettings" -> { screen.openSettings(); resolve(id, true, "true") }
+                    "screenDaily" -> resolve(id, true, screen.daily(java.time.LocalDate.parse(a.getString("from")), java.time.LocalDate.parse(a.getString("to"))).toString())
                     else -> resolve(id, false, JSONObject.quote("Unbekannte Methode: $method"))
                 }
             } catch (e: Exception) {
