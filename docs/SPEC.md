@@ -263,13 +263,13 @@ ProGuard-Regel nicht vergessen: `-keepclassmembers class de.ringbuch.bridge.Nati
 - `de.ringbuch.photos.DayPhotos` liest den MediaStore nach `DATE_TAKEN` (lokaler Kalendertag). Brücke: `photosStatus`, `photosConnect`, `photosCounts {from,to}`, `photosDay {day}` → `[{id,t}]`, `photosPlaces {day}` → Ortsnamen.
 - Bilder über die Asset-Domain: `/_photo/<id>/t` (Vorschau 360 px, `loadThumbnail`) und `/_photo/<id>/f` (längste Seite 1800 px). Ohne Berechtigung 404.
 - Orte: GPS aus EXIF (`setRequireOriginal`), Punkte innerhalb 300 m zusammengefasst, höchstens 8, Name über `Geocoder` (Ort/Straße/Sehenswürdigkeit, Ortschaft). Vergangene Tage werden in `rb:places:<Tag>` gemerkt.
-- Seite: Anzahl in der Tageszeile (🖼 N, Zwischenspeicher `rb:photoCnt`), Fotoleiste und Orte in der Tageskarte, große Ansicht mit „Als Sticker einkleben“ (öffnet das Zuschneiden, nur bearbeitbare Tage).
+- Seite: keine Anzeige in der Tageszeile (Anzahl nur im Zwischenspeicher `rb:photoCnt`), Fotoleiste und Orte in der Tageskarte, große Ansicht mit „Als Sticker einkleben“ (öffnet das Zuschneiden, nur bearbeitbare Tage).
 
 ## 8g. Wetter und Bildschirmzeit
 
 - Wetter (auch im Browser): Ort einmal unter Einstellungen → „Wetter für“ suchen (Open-Meteo-Geocoding), gespeichert als `settings.wx = {name, lat, lon}` (3 Nachkommastellen). Tageswerte von `api.open-meteo.com` (`past_days` bis 92) bzw. `archive-api.open-meteo.com` für ältere Tage: Wettercode, Höchst-/Tiefstwert, Niederschlag, Sonnenscheindauer, Sonnenauf-/untergang. Zwischenspeicher `rb:wx`, die letzten 6 Tage werden nachgeladen.
 - Bildschirmzeit (nur App): Sonderzugriff „Nutzungszugriff“ (`PACKAGE_USAGE_STATS`). `de.ringbuch.usage.ScreenTime` wertet `UsageEvents` pro Kalendertag aus (Vordergrundzeit je App, ohne Startbildschirm und Systemoberfläche; Entsperrungen = `KEYGUARD_HIDDEN`; die drei meistgenutzten Apps). Brücke: `screenStatus`, `screenOpenSettings`, `screenDaily {from,to}`. Android hält die Ereignisse nur einige Tage, die Seite merkt sich alle Tage in `rb:scr`.
-- Anzeige: Tageszeile (Wettersymbol + Höchstwert, 📱 Dauer), Tageskarte mit Details. Verlauf: „Stimmung an sonnigen Tagen“ und „Stimmung bei viel Bildschirmzeit“ (obere gegen untere Hälfte der Tage, ab 6 Tagen).
+- Anzeige: Tageszeile nur Wettersymbol + Höchstwert; Bildschirmzeit nur in der Tageskarte. Tageskarte mit Details. Verlauf: „Stimmung an sonnigen Tagen“ und „Stimmung bei viel Bildschirmzeit“ (obere gegen untere Hälfte der Tage, ab 6 Tagen).
 
 ## 9. Meilensteine
 
