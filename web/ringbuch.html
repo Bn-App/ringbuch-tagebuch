@@ -171,8 +171,22 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .head{position:absolute;left:calc(var(--u)*110);top:calc(var(--u)*28);font-family:Caveat,cursive;line-height:1;pointer-events:none}
 .head small{display:block;font-size:calc(var(--u)*40);color:var(--soft);font-weight:500}
 .head b{display:block;font-size:calc(var(--u)*70);font-weight:700}
-.head .stp{margin-left:calc(var(--u)*18);color:#2f8a4f;font-weight:700}
-.head .stp:empty{display:none}
+.head .dline{margin-left:calc(var(--u)*18);font-weight:700;pointer-events:auto;cursor:pointer;letter-spacing:.02em}
+.head .dline:empty{display:none}
+.dline .st{color:#2f8a4f}
+.refl h3 .tgbtn{pointer-events:auto;cursor:pointer;float:right;font:700 calc(var(--u)*34)/calc(var(--u)*50) Nunito,sans-serif;color:#2a6fdb;padding:0 calc(var(--u)*8);border-radius:calc(var(--u)*8);background:none}
+.tgs{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}
+.tgs button{height:42px;padding:0 14px;border-radius:99px;background:#ebe6d8;color:var(--ink);font-weight:700;display:inline-flex;align-items:center;gap:6px;font-size:15px}
+.tgs button[aria-pressed=true]{background:#2f8a4f;color:#fff}
+.tgs button:disabled{opacity:.75}
+.dinfo{margin:0 0 6px;font-weight:700;color:#2f8a4f}
+.dinfo:empty{display:none}
+.dcard h3{margin:10px 0 2px;font:800 13px/1.2 Nunito,system-ui,sans-serif;color:var(--soft);letter-spacing:.03em;text-transform:uppercase}
+.tged{display:flex;gap:8px;align-items:center;margin:0 0 8px}
+.tged input{height:40px;border-radius:10px;border:1px solid #d6cfbd;background:#fff;padding:0 10px;font:inherit;color:var(--ink);min-width:0}
+.tged .em{width:56px;text-align:center;font-size:20px}
+.tged .nm{flex:1}
+.tged .del{width:40px;height:40px;border-radius:50%;background:#ebe6d8;font-weight:800;color:var(--ink)}
 .lock{display:inline-block;margin-left:.3em;font:800 calc(var(--u)*22)/1 Nunito,sans-serif;background:#e3ddcc;color:#5d6472;padding:.3em .55em;border-radius:99px;vertical-align:.5em}
 .today{display:inline-block;margin-left:.3em;font:800 calc(var(--u)*24)/1 Nunito,sans-serif;background:#f6c34a;color:#4a3300;padding:.3em .55em;border-radius:99px;vertical-align:.5em}
 .mood{position:absolute;right:calc(var(--u)*50);top:calc(var(--u)*22);width:calc(var(--u)*118);height:calc(var(--u)*118);border-radius:50%;display:flex;align-items:center;justify-content:center;transform:rotate(-6deg);z-index:3}
@@ -354,6 +368,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:#1d4450}
     <div class="field" id="stepsRow" hidden><label for="stepsOn">Schritte anzeigen (Health Connect)</label><input type="checkbox" id="stepsOn"></div>
     <div class="field" id="shotRow" hidden><label for="shotOn">Screenshots erlauben</label><input type="checkbox" id="shotOn"></div>
     <div class="field" id="bioRow"><label>Fingerabdruck</label><span class="row" style="gap:6px"><span class="small" id="bioState"></span><button class="btn sm" id="bioSet">Einrichten</button></span></div>
+    <div class="field"><label>Tages-Häkchen</label><button class="btn sm" id="tagOpen">Bearbeiten</button></div>
     <div class="field"><label>Begriffe den Bedürfnissen zuordnen</label><button class="btn sm" id="areaAll">Zuordnen</button></div>
     <div class="field"><label for="driveOn">Google-Drive-Sicherung</label><input type="checkbox" id="driveOn"></div>
     <div class="row" style="justify-content:space-between;align-items:center;padding:8px 0"><span class="small" id="driveState"></span><span><button class="btn sm" id="driveRestore" hidden>Wiederherstellen</button> <button class="btn sm" id="driveNow">Jetzt sichern</button></span></div>
@@ -385,6 +400,24 @@ input[type=checkbox]{width:22px;height:22px;accent-color:#1d4450}
     <div class="wbox needbox" id="needs" hidden></div>
     <div class="words" id="words"></div>
     <div class="row" style="margin-top:12px"><span class="note" style="margin:0 auto 0 0;align-self:center">Tippe auf einen Punkt, um den Tag aufzuschlagen.</span><button class="btn main" id="histClose">Schließen</button></div>
+  </div>
+</div>
+<div class="veil" id="dayVeil" hidden>
+  <div class="card dcard" role="dialog" aria-modal="true" aria-labelledby="dayT">
+    <h2 id="dayT"></h2>
+    <p class="dinfo" id="dayInfo"></p>
+    <h3>Häkchen</h3>
+    <div class="tgs" id="dayTags"></div>
+    <p class="small" id="dayNote" style="margin:0 0 12px"></p>
+    <div class="row"><button class="btn" id="dayEditTags">Häkchen bearbeiten</button><button class="btn main" id="dayDone">Fertig</button></div>
+  </div>
+</div>
+<div class="veil" id="tagVeil" hidden>
+  <div class="card" role="dialog" aria-modal="true" aria-labelledby="tagT">
+    <h2 id="tagT">Tages-Häkchen</h2>
+    <p class="small" style="margin:0 0 10px">Ein Symbol und ein kurzer Name. Im Stimmungsverlauf siehst du, ob sie mit guten Tagen zusammenhängen.</p>
+    <div id="tagList"></div>
+    <div class="row" style="margin-top:6px"><button class="btn" id="tagAdd">Neues Häkchen</button><button class="btn main" id="tagDone">Fertig</button></div>
   </div>
 </div>
 <div class="veil" id="areaVeil" hidden>
@@ -599,17 +632,17 @@ let settings = {paper: 'liniert', remindOn: true, remind: '20:00', lists: {f: []
 let cloud = null;            // {days: CollectionRef, settings: DocRef}
 const lsGet = k => { try { return JSON.parse(localStorage.getItem('rb:' + k)); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem('rb:' + k, JSON.stringify(v)); } catch (e) {} };
-const blank = () => ({mood: null, texts: [], strokes: [], refl: {}, stk: [], updated: 0});
+const blank = () => ({mood: null, texts: [], strokes: [], refl: {}, stk: [], tg: [], updated: 0});
 function decode(o) {
   if (!o) return null;
-  return {stk: Array.isArray(o.stk) ? o.stk.map(x => ({...x})) : [], mood: o.mood || null, updated: o.updated || 0, refl: o.refl && typeof o.refl === 'object' ? {f: [].concat(o.refl.f || []), k: [].concat(o.refl.k || []), b: [].concat(o.refl.b || [])} : {}, texts: Array.isArray(o.texts) ? o.texts.map(t => ({...t})) : [],
+  return {stk: Array.isArray(o.stk) ? o.stk.map(x => ({...x})) : [], tg: Array.isArray(o.tg) ? o.tg.filter(x => typeof x === 'string') : [], mood: o.mood || null, updated: o.updated || 0, refl: o.refl && typeof o.refl === 'object' ? {f: [].concat(o.refl.f || []), k: [].concat(o.refl.k || []), b: [].concat(o.refl.b || [])} : {}, texts: Array.isArray(o.texts) ? o.texts.map(t => ({...t})) : [],
     strokes: Array.isArray(o.strokes) ? o.strokes.map(s => ({t: s.t, c: s.c, w: s.w, pts: String(s.p || '').split(',').filter(Boolean).map(Number), ...(s.wd ? {wd: s.wd} : {})})) : []};
 }
 function encode(d) {
-  return {stk: d.stk || [], mood: d.mood, updated: d.updated, refl: d.refl || {}, texts: d.texts.map(t => ({id: t.id, x: t.x, y: t.y, s: t.s, c: t.c, text: t.text, ...(t.wd ? {wd: t.wd} : {}), ...(t.em ? {em: 1} : {}), ...(t.r ? {r: t.r} : {}), ...(t.ys ? {ys: t.ys} : {})})),
+  return {stk: d.stk || [], ...((d.tg || []).length ? {tg: d.tg} : {}), mood: d.mood, updated: d.updated, refl: d.refl || {}, texts: d.texts.map(t => ({id: t.id, x: t.x, y: t.y, s: t.s, c: t.c, text: t.text, ...(t.wd ? {wd: t.wd} : {}), ...(t.em ? {em: 1} : {}), ...(t.r ? {r: t.r} : {}), ...(t.ys ? {ys: t.ys} : {})})),
     strokes: d.strokes.map(s => ({t: s.t, c: s.c, w: s.w, p: s.pts.join(','), ...(s.wd ? {wd: s.wd} : {})}))};
 }
-const isEmpty = d => !d.mood && !(d.stk || []).length && !Object.values(d.refl || {}).some(a => a && a.length) && !d.texts.some(t => t.text.trim()) && !d.strokes.length;
+const isEmpty = d => !d.mood && !(d.stk || []).length && !(d.tg || []).length && !Object.values(d.refl || {}).some(a => a && a.length) && !d.texts.some(t => t.text.trim()) && !d.strokes.length;
 function ensure(k) { if (!days[k]) { days[k] = decode(lsGet('day:' + k)) || blank(); syncMood(k); } return days[k]; }
 const pulled = {};
 async function loadDay(k) {
@@ -743,7 +776,8 @@ function updateStoreNote() {
 
 /* ---------- Zustand ---------- */
 const saved = lsGet('settings'); if (saved) settings = {...settings, ...saved};
-function fixSettings() { const ar = settings.areas || {}; settings.areas = {f: {...(ar.f || {})}, k: {...(ar.k || {})}, b: {...(ar.b || {})}}; const l = settings.lists || {}; settings.lists = {f: [].concat(l.f || []), k: [].concat(l.k || []), b: [].concat(l.b || [])}; settings.cover = {title: 'Mein Tagebuch', color: '#b4473a', sub: '', ...(settings.cover || {})}; settings.cover.stickers = Array.isArray(settings.cover.stickers) ? settings.cover.stickers : []; settings.nbCover = {title: 'Mein Notizbuch', color: '#2f5d8a', sub: '', ...(settings.nbCover || {})}; settings.nbCover.stickers = Array.isArray(settings.nbCover.stickers) ? settings.nbCover.stickers : []; settings.drive = {on: false, last: '', files: [], folder: '', ...(settings.drive || {})}; }
+const TAG_DEF = [{id: 'kaffee', i: '☕', n: 'Kaffee'}, {id: 'alk', i: '🍷', n: 'Alkohol'}, {id: 'draussen', i: '🌳', n: 'Draußen'}, {id: 'leute', i: '👥', n: 'Leute getroffen'}, {id: 'sport', i: '🏃', n: 'Sport'}, {id: 'ruhe', i: '🧘', n: 'Entspannung'}];
+function fixSettings() { const ar = settings.areas || {}; settings.areas = {f: {...(ar.f || {})}, k: {...(ar.k || {})}, b: {...(ar.b || {})}}; const l = settings.lists || {}; settings.lists = {f: [].concat(l.f || []), k: [].concat(l.k || []), b: [].concat(l.b || [])}; settings.cover = {title: 'Mein Tagebuch', color: '#b4473a', sub: '', ...(settings.cover || {})}; settings.cover.stickers = Array.isArray(settings.cover.stickers) ? settings.cover.stickers : []; settings.nbCover = {title: 'Mein Notizbuch', color: '#2f5d8a', sub: '', ...(settings.nbCover || {})}; settings.nbCover.stickers = Array.isArray(settings.nbCover.stickers) ? settings.nbCover.stickers : []; settings.drive = {on: false, last: '', files: [], folder: '', ...(settings.drive || {})}; if (!Array.isArray(settings.tags)) settings.tags = TAG_DEF.map(t => ({...t})); }
 fixSettings();
 let cur = todayKey();        // ein Tag auf der sichtbaren Seite / Doppelseite
 let spread = true, pageW = 400, pageH = 580, gutter = 40, u = .4;
@@ -838,7 +872,7 @@ function buildPage(k, side, live) {
   const nb = isNb(k), dt = nb ? new Date() : dateOf(k), isToday = !nb && k === todayKey(), future = !nb && k > todayKey(), lock = lockOf(k), ed = live && !lock;
   if (!ed) el.classList.remove('edit');
   el.innerHTML = `<div class="paper ${settings.paper === 'kariert' ? 'grid' : 'lined'}"></div>
-    ${nb ? `<div class="head"><small>Notizbuch</small><b>Seite ${nbNum(k)}</b></div>` : `<div class="head"><small>${WD[dt.getDay()]}<span class="stp">${stepsTxt(k)}</span></small><b>${dt.getDate()}. ${MO[dt.getMonth()]}${isToday ? '<span class="today">Heute</span>' : lock ? '<span class="lock">' + (future ? 'Noch nicht dran' : 'Nur lesen') + '</span>' : ''}</b></div>`}
+    ${nb ? `<div class="head"><small>Notizbuch</small><b>Seite ${nbNum(k)}</b></div>` : `<div class="head"><small>${WD[dt.getDay()]}<span class="dline" role="button" aria-label="Tageskarte">${dlineHtml(k)}</span></small><b>${dt.getDate()}. ${MO[dt.getMonth()]}${isToday ? '<span class="today">Heute</span>' : lock ? '<span class="lock">' + (future ? 'Noch nicht dran' : 'Nur lesen') + '</span>' : ''}</b></div>`}
     <canvas class="ink"></canvas><div class="texts"></div>`;
   const m0 = MOODS.find(x => x.k === d.mood);
   if (!nb && !future && (m0 || !lock)) {
@@ -895,6 +929,12 @@ function buildPage(k, side, live) {
 function reflEl(k, d, live) {
   const r = document.createElement('div'); r.className = 'refl'; r.style.bottom = (PHu() - reflTop() - 350) * u + 'px'; // unten verankert: lange Sätze schieben den Block zeilenweise nach oben
   const h = document.createElement('h3'); h.textContent = 'Rückblick auf den Tag'; r.appendChild(h);
+  if (live && settings.tags.length) {
+    const tb = document.createElement('button'); tb.className = 'tgbtn';
+    const on = dayTags(d); tb.textContent = on.length ? on.map(t => t.i).join(' ') + ' ✎' : '＋ Häkchen';
+    tb.setAttribute('aria-label', 'Häkchen für den Tag'); tb.onclick = ev => { ev.stopPropagation(); openDayCard(k); };
+    h.appendChild(tb);
+  }
   REFL.forEach(q => {
     const row = document.createElement('div'); row.className = 'rs';
     const v = (d.refl && d.refl[q.k]) || [];
@@ -1221,7 +1261,7 @@ function wirePage(el, k) {
   });
   el.addEventListener('pointerdown', ev => {
     active = k;
-    if (ev.target.closest('.mood,.corner,.txdel,.tx,.blank')) return;
+    if (ev.target.closest('.mood,.corner,.txdel,.tx,.blank,.dline,.tgbtn')) return;
     const drawTool = tool === 'pen' || tool === 'marker' || tool === 'eraser';
     if (!drawTool || palmTouch(ev)) return;
     if (!canEdit(k)) { lockToast(k); return; }
@@ -1699,6 +1739,7 @@ async function drawWords() {
   const run = ++wordsRun, keys = histData().map(d => d.k), box = $('#words');
   for (let i = 0; i < keys.length; i += 25) await Promise.all(keys.slice(i, i + 25).map(loadDay)); // auch Tage, die noch nicht im Zwischenspeicher sind
   if (run !== wordsRun) return; // inzwischen anderer Zeitraum gewählt
+  drawChart(); // Häkchen-Kennzahlen brauchen die geladenen Tage
   const groups = [['f', 'Gefühle', '#2a6fdb'], ['k', 'Kraftspender', '#2f8a4f'], ['b', 'Belastungen', '#c4553f']];
   box.innerHTML = '';
   groups.forEach(([q, title, col]) => {
@@ -1789,7 +1830,8 @@ function drawChart() {
     ['Tendenz', trend],
     ['Eingetragen', `${pts.length} von ${n} Tagen`],
     ['Serie bis heute', streak === 1 ? '1 Tag' : streak + ' Tage'],
-    ...stepsStats(data, pts)
+    ...stepsStats(data, pts),
+    ...tagStats(pts)
   ].map(([a, b]) => `<div class="stat"><b>${b}</b><span>${a}</span></div>`).join('');
 }
 /* Schritte im Zeitraum: Durchschnitt und ob die Stimmung an aktiven Tagen anders ist (obere vs. untere Hälfte der Tage) */
@@ -1805,6 +1847,19 @@ function stepsStats(data, pts) {
     out.push(['Stimmung an aktiven Tagen', diff > 0.5 ? 'Besser' : diff < -0.5 ? 'Schlechter' : 'Kaum anders']);
   }
   return out;
+}
+/* Häkchen: Stimmung an Tagen mit gegen Tage ohne (je mindestens 3), die deutlichsten drei */
+function tagStats(pts) {
+  const res = [];
+  settings.tags.forEach(t => {
+    const w = [], wo = [];
+    pts.forEach(p => { const d = days[p.k]; if (!d) return; ((d.tg || []).includes(t.id) ? w : wo).push(lvl(p.m)); });
+    if (w.length < 3 || wo.length < 3) return;
+    const diff = wo.reduce((a, b) => a + b, 0) / wo.length - w.reduce((a, b) => a + b, 0) / w.length; // > 0: mit Häkchen besser
+    if (Math.abs(diff) > 0.5) res.push({t, diff});
+  });
+  return res.sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff)).slice(0, 3)
+    .map(({t, diff}) => ['Stimmung an Tagen mit ' + t.i + ' ' + t.n, diff > 0 ? 'Besser' : 'Schlechter']);
 }
 function openHist() {
   if (stepsOn()) { const f = histData()[0]; if (f) loadSteps(f.k, todayKey()); }
@@ -2107,9 +2162,17 @@ async function bioUnlock() {
 let stepsMap = lsGet('steps') || {}, stepsBusy = null;
 const stepsOn = () => !!(window.RingbuchNative && window.__ringbuchCall && settings.steps);
 const fmtSteps = n => Math.round(n).toLocaleString('de-DE');
-function stepsTxt(k) { return stepsOn() && stepsMap[k] ? '👣 ' + fmtSteps(stepsMap[k]) : ''; }
+/* Tageszeile neben dem Wochentag: Schritte und gesetzte Häkchen, Antippen öffnet die Tageskarte */
+const dayTags = d => settings.tags.filter(t => (d.tg || []).includes(t.id));
+function dlineHtml(k) {
+  const out = [];
+  if (stepsOn() && stepsMap[k]) out.push('<span class="st">👣 ' + fmtSteps(stepsMap[k]) + '</span>');
+  const tg = dayTags(days[k] || {}).map(t => esc(t.i)).join(' ');
+  if (tg) out.push(tg);
+  return out.join(' · ');
+}
 function paintSteps() {
-  document.querySelectorAll('.page[data-k] .head .stp').forEach(e => { e.textContent = stepsTxt(e.closest('.page').dataset.k); });
+  document.querySelectorAll('.page[data-k] .head .dline').forEach(e => { e.innerHTML = dlineHtml(e.closest('.page').dataset.k); });
   if (!$('#histVeil').hidden) drawChart();
 }
 async function loadSteps(from, to) {
@@ -2136,6 +2199,53 @@ $('#stepsOn').onchange = () => {
   else { settings.steps = false; saveSettings(); paintSteps(); toast('Schritte werden nicht mehr angezeigt.'); }
 };
 window.Ringbuch = window.Ringbuch || {};
+/* Tageskarte */
+let dayK = null;
+function openDayCard(k) {
+  dayK = k; ensure(k);
+  const dt = dateOf(k);
+  $('#dayT').textContent = `${WD[dt.getDay()]}, ${dt.getDate()}. ${MO[dt.getMonth()]}`;
+  $('#dayInfo').textContent = stepsOn() && stepsMap[k] ? '👣 ' + fmtSteps(stepsMap[k]) + ' Schritte' : '';
+  drawDayTags(); $('#dayVeil').hidden = false;
+}
+function drawDayTags() {
+  const d = days[dayK], ok = canEdit(dayK);
+  $('#dayTags').innerHTML = settings.tags.map(t => `<button data-id="${esc(t.id)}" aria-pressed="${(d.tg || []).includes(t.id)}"${ok ? '' : ' disabled'}>${esc(t.i)} ${esc(t.n)}</button>`).join('')
+    || '<span class="small">Noch keine Häkchen angelegt.</span>';
+  $('#dayNote').textContent = ok ? 'Antippen zum Setzen oder Entfernen.' : 'Diesen Tag kannst du nur noch ansehen.';
+}
+$('#dayTags').onclick = ev => {
+  const b = ev.target.closest('button'); if (!b || !canEdit(dayK)) return;
+  const d = ensure(dayK); pushHist(dayK);
+  d.tg = (d.tg || []).includes(b.dataset.id) ? d.tg.filter(x => x !== b.dataset.id) : (d.tg || []).concat(b.dataset.id);
+  touch(dayK); drawDayTags(); paintSteps();
+};
+$('#dayDone').onclick = () => { $('#dayVeil').hidden = true; render(); };
+$('#dayEditTags').onclick = () => { $('#dayVeil').hidden = true; openTags(true); };
+document.addEventListener('click', ev => { const l = ev.target.closest('.page .dline'); if (l && !closed) openDayCard(l.closest('.page').dataset.k); });
+/* Häkchen bearbeiten (Einstellungen) */
+let tagBack = false;
+function openTags(back) { tagBack = !!back; drawTagList(); $('#tagVeil').hidden = false; }
+function drawTagList() {
+  const box = $('#tagList'); box.innerHTML = '';
+  settings.tags.forEach(t => {
+    const row = document.createElement('div'); row.className = 'tged';
+    row.innerHTML = `<input class="em" maxlength="8" aria-label="Symbol"><input class="nm" maxlength="24" aria-label="Name"><button class="del" aria-label="Entfernen">×</button>`;
+    const [em, nm] = row.querySelectorAll('input'); em.value = t.i; nm.value = t.n;
+    em.oninput = () => { t.i = em.value.trim() || '•'; saveSettings(); };
+    nm.oninput = () => { t.n = nm.value.trim(); saveSettings(); };
+    row.querySelector('.del').onclick = () => { settings.tags = settings.tags.filter(x => x !== t); saveSettings(); drawTagList(); };
+    box.appendChild(row);
+  });
+  $('#tagAdd').disabled = settings.tags.length >= 12;
+}
+$('#tagAdd').onclick = () => { settings.tags.push({id: Math.random().toString(36).slice(2, 8), i: '⭐', n: ''}); saveSettings(); drawTagList(); const ins = $('#tagList').querySelectorAll('.nm'); ins[ins.length - 1].focus(); };
+$('#tagDone').onclick = () => {
+  settings.tags = settings.tags.filter(t => t.n || t.i !== '⭐'); settings.tags.forEach(t => { if (!t.n) t.n = t.i; }); saveSettings();
+  $('#tagVeil').hidden = true; render();
+  if (tagBack && dayK) openDayCard(dayK);
+};
+$('#tagOpen').onclick = () => { $('#setVeil').hidden = true; openTags(false); };
 window.Ringbuch.onResume = () => { if (stepsOn()) loadSteps(addDays(todayKey(), -3), todayKey()); };
 function syncSec() {
   $('#pinState').textContent = settings.pin ? 'aktiv' : 'aus';
@@ -2437,7 +2547,7 @@ window.Ringbuch = window.Ringbuch || {};
 window.Ringbuch.lock = () => { // von der App nach mehr als 60 s im Hintergrund: Buch zuklappen, PIN/Fingerabdruck verlangen
   if (!settings.pin) return;
   unlocked = false;
-  ['moodVeil', 'setVeil', 'reflVeil', 'histVeil', 'edVeil', 'cropVeil'].forEach(id => { $('#' + id).hidden = true; });
+  ['moodVeil', 'setVeil', 'reflVeil', 'histVeil', 'edVeil', 'cropVeil', 'dayVeil', 'tagVeil'].forEach(id => { $('#' + id).hidden = true; });
   if (!$('#pinVeil').hidden) endPin(null);
   if (!closed) closeBook();
 };
@@ -3031,6 +3141,8 @@ window.Ringbuch.onBack = () => {
   if (!$('#edVeil').hidden) { $('#edDone').click(); return true; }
   if (!$('#reflVeil').hidden) { $('#reflDone').click(); return true; }
   if (!$('#areaVeil').hidden) { $('#areaDone').click(); return true; }
+  if (!$('#tagVeil').hidden) { $('#tagDone').click(); return true; }
+  if (!$('#dayVeil').hidden) { $('#dayDone').click(); return true; }
   if (!$('#histVeil').hidden) { $('#histClose').click(); return true; }
   if (!$('#setVeil').hidden) { $('#setClose').click(); return true; }
   if (!$('#moodVeil').hidden) { $('#moodVeil').hidden = true; return true; }

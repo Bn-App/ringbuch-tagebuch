@@ -250,6 +250,13 @@ ProGuard-Regel nicht vergessen: `-keepclassmembers class de.ringbuch.bridge.Nati
 - `HealthRationaleActivity` (+ Alias für `VIEW_PERMISSION_USAGE`) öffnet die Datenschutzerklärung, Pflicht für den Dialog.
 - Seite: Zwischenspeicher `rb:steps`, Laden beim Start (60 Tage), bei `Ringbuch.onResume` (3 Tage) und beim Öffnen des Verlaufs (Zeitraum). Anzeige neben dem Wochentag (👣), im Verlauf blasse grüne Säulen hinter der Stimmungslinie, Kennzahlen „Schritte am Tag“ (Ø) und „Stimmung an aktiven Tagen“ (obere gegen untere Hälfte der Tage nach Schritten, ab 6 Tagen mit beidem; Unterschied > 0,5 Stufen).
 
+## 8e. Tageszeile und Tages-Häkchen
+
+- Tageszeile neben dem Wochentag (`.dline`): Schritte und die Symbole der gesetzten Häkchen. Antippen öffnet die Tageskarte (`#dayVeil`). Weitere Tagesdaten (Fotos, Wetter, Bildschirmzeit) kommen später in dieselbe Zeile und Karte.
+- Häkchen: `settings.tags = [{id, i (Symbol), n (Name)}]`, Standard ☕ Kaffee, 🍷 Alkohol, 🌳 Draußen, 👥 Leute getroffen, 🏃 Sport, 🧘 Entspannung; höchstens 12, bearbeitbar unter Einstellungen → Tages-Häkchen. Pro Tag `tg: [id]` im Tagesdokument (nur gespeichert, wenn nicht leer).
+- Setzen über die Tageskarte, erreichbar auch über den Knopf rechts in der Überschrift „Rückblick auf den Tag“. Gleiche Bearbeitungsregel wie die Seite (heute und gestern).
+- Verlauf: je Häkchen Stimmung an Tagen mit gegen ohne (je mindestens 3 Tage), angezeigt ab 0,5 Stufen Unterschied, die deutlichsten drei.
+
 ## 9. Meilensteine
 
 1. **M1 Hülle:** Projekt, WebView mit `ringbuch.html`, Shim mit lokalem Speicher, Fotoauswahl, Zurück-Taste. Erste signierte Release-APK über den Workflow (`v0.1.0`) und Installation auf dem Fold.
