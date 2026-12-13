@@ -85,8 +85,11 @@ class DayPhotos(private val ctx: Context) {
         val pts = mutableListOf<DoubleArray>()
         query(day, day) { id, _ ->
             if (pts.size >= 8) return@query
-            val ll = runCatching {
-                ctx.contentResolver.openInputStream(MediaStore.setRequireOriginal(uri(id)))?.use { ExifInterface(it).latLong }
+            val ll: DoubleArray = runCatching {
+                ctx.contentResolver.openInputStream(MediaStore.setRequireOriginal(uri(id)))?.use { input ->
+                    val f = FloatArray(2)
+                    if (ExifInterface(input).getLatLong(f)) doubleArrayOf(f[0].toDouble(), f[1].toDouble()) else null
+                }
             }.getOrNull() ?: return@query
             if (ll[0] == 0.0 && ll[1] == 0.0) return@query
             val near = pts.any { p -> FloatArray(1).also { Location.distanceBetween(p[0], p[1], ll[0], ll[1], it) }[0] < 300f }
