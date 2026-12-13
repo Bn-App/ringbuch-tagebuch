@@ -236,7 +236,7 @@ ProGuard-Regel nicht vergessen: `-keepclassmembers class de.ringbuch.bridge.Nati
 
 ## 8c. Bedürfnis-Netz im Stimmungsverlauf
 - Netzdiagramm mit sechs Bereichen (Grundbedürfnisse, Sinnhaftigkeit, Autonomie, Kompetenz, Bindung, Lebensfreude), Stand heute; gestrichelt der Stand vor 4 Wochen.
-- Grüne Fläche = genährt (Kraftspender, Gefühle „tut gut“), rote Fläche = belastet (Belastungen, Gefühle „belastet“).
+- Grüne Fläche = genährt („Gutgetan hat mir heute …“, Gefühle „tut gut“), rote Fläche = belastet (Belastungen, Gefühle „belastet“).
 - Jeder Begriff der Rückblick-Sätze ist einem oder mehreren Bereichen zugeordnet (eingebaute Vorschläge, eigene Begriffe fragt die App einmal ab; Zuordnungen in `settings.areas`, änderbar in den Einstellungen). „keiner“ zählt nicht.
 - Start in der Mitte: Am ersten Tag mit Rückblick bekommt jeder Bereich einen Grundstock, der genau halb füllt (verblasst wie ein Eintrag).
 - Verblassen: Gewicht eines Eintrags halbiert sich alle 10 Tage; Füllstand = 1 − e^(−Summe/3). Grün = Füllstand(Genährtes) · (1 − D · Füllstand(Belastungen)), D = 0,2 + 0,5 · p², p = Anteil der Rückblick-Tage der letzten 3 Wochen mit Belastung in dem Bereich (mind. 5 Tage als Nenner). Einzelne Belastungen dämpfen leicht, anhaltende deutlich (bis 70 %), nie auf null; Rot zeigt die Belastungen allein. Wer einen Bereich länger nicht erwähnt, sieht ihn sinken.
