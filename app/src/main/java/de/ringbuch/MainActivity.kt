@@ -78,6 +78,13 @@ class MainActivity : AppCompatActivity() {
             pendingPermission = null
         }
 
+    private var pendingPhotos: (() -> Unit)? = null
+    private val photoPermission =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { _ ->
+            val cb = pendingPhotos; pendingPhotos = null
+            cb?.invoke()
+        }
+
     private var pendingHealth: (() -> Unit)? = null
     private val healthPermission =
         registerForActivityResult(PermissionController.createRequestPermissionResultContract()) { _ ->
@@ -156,6 +163,28 @@ class MainActivity : AppCompatActivity() {
                     try { healthPermission.launch(permissions) } catch (e: Exception) { pendingHealth = null; onResult() }
                 }
             }
+            override fun requestPhotos(onResult: () -> Unit) {
+                runOnUiThread {
+                    pendingPhotos?.invoke()
+                    pendingPhotos = onResult
+                    skipLockOnce = true
+                    val perms = when {
+                        android.os.Build.VERSION.SDK_INT >= 34 -> arrayOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED, Manifest.permission.ACCESS_MEDIA_LOCATION)
+                        android.os.Build.VERSION.SDK_INT >= 33 -> arrayOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.ACCESS_MEDIA_LOCATION)
+                        else -> arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.ACCESS_MEDIA_LOCATION)
+                    }
+                    try { photoPermission.launch(perms) } catch (e: Exception) { pendingPhotos = null; onResult() }
+                }
+            }
+            override fun photoAccess(): String {
+                fun has(p: String) = androidx.core.content.ContextCompat.checkSelfPermission(this@MainActivity, p) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                return when {
+                    android.os.Build.VERSION.SDK_INT >= 33 && has(Manifest.permission.READ_MEDIA_IMAGES) -> "full"
+                    android.os.Build.VERSION.SDK_INT < 33 && has(Manifest.permission.READ_EXTERNAL_STORAGE) -> "full"
+                    android.os.Build.VERSION.SDK_INT >= 34 && has(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) -> "partial"
+                    else -> "none"
+                }
+            }
             override fun unlock(onResult: (String) -> Unit) { runOnUiThread { biometric.prompt(onResult) } }
             override fun setReminder(enabled: Boolean, hour: Int, minute: Int, ask: Boolean, onResult: (Boolean) -> Unit) {
                 runOnUiThread {
@@ -184,6 +213,8 @@ class MainActivity : AppCompatActivity() {
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
             // ringbuch.html zeigt Sticker-Bilder unter /_blob/<id> an.
             .addPathHandler("/_blob/") { path -> blobResponse(path) }
+            // Fotos des Tages aus der Galerie: /_photo/<id>/t (Vorschau) und /_photo/<id>/f (groß)
+            .addPathHandler("/_photo/") { path -> bridge.photoBytes(path)?.let { WebResourceResponse("image/jpeg", null, java.io.ByteArrayInputStream(it)) } }
             .build()
 
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {

@@ -257,6 +257,14 @@ ProGuard-Regel nicht vergessen: `-keepclassmembers class de.ringbuch.bridge.Nati
 - Setzen über die Tageskarte, erreichbar auch über den Knopf rechts in der Überschrift „Rückblick auf den Tag“. Gleiche Bearbeitungsregel wie die Seite (heute und gestern).
 - Verlauf: je Häkchen Stimmung an Tagen mit gegen ohne (je mindestens 3 Tage), angezeigt ab 0,5 Stufen Unterschied, die deutlichsten drei.
 
+## 8f. Fotos des Tages
+
+- Nur in der App, Schalter „Fotos des Tages zeigen“ (`settings.photos`). Berechtigungen: `READ_MEDIA_IMAGES` (ab Android 14 auch Teilfreigabe `READ_MEDIA_VISUAL_USER_SELECTED`), `ACCESS_MEDIA_LOCATION` für die GPS-Angaben, bis Android 12 `READ_EXTERNAL_STORAGE`.
+- `de.ringbuch.photos.DayPhotos` liest den MediaStore nach `DATE_TAKEN` (lokaler Kalendertag). Brücke: `photosStatus`, `photosConnect`, `photosCounts {from,to}`, `photosDay {day}` → `[{id,t}]`, `photosPlaces {day}` → Ortsnamen.
+- Bilder über die Asset-Domain: `/_photo/<id>/t` (Vorschau 360 px, `loadThumbnail`) und `/_photo/<id>/f` (längste Seite 1800 px). Ohne Berechtigung 404.
+- Orte: GPS aus EXIF (`setRequireOriginal`), Punkte innerhalb 300 m zusammengefasst, höchstens 8, Name über `Geocoder` (Ort/Straße/Sehenswürdigkeit, Ortschaft). Vergangene Tage werden in `rb:places:<Tag>` gemerkt.
+- Seite: Anzahl in der Tageszeile (🖼 N, Zwischenspeicher `rb:photoCnt`), Fotoleiste und Orte in der Tageskarte, große Ansicht mit „Als Sticker einkleben“ (öffnet das Zuschneiden, nur bearbeitbare Tage).
+
 ## 9. Meilensteine
 
 1. **M1 Hülle:** Projekt, WebView mit `ringbuch.html`, Shim mit lokalem Speicher, Fotoauswahl, Zurück-Taste. Erste signierte Release-APK über den Workflow (`v0.1.0`) und Installation auf dem Fold.

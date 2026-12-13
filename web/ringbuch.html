@@ -180,6 +180,14 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .tgs button[aria-pressed=true]{background:#2f8a4f;color:#fff}
 .tgs button:disabled{opacity:.75}
 .dinfo{margin:0 0 6px;font-weight:700;color:#2f8a4f}
+.pstrip{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;scroll-snap-type:x proximity}
+.pstrip img{flex:0 0 auto;width:92px;height:92px;object-fit:cover;border-radius:10px;cursor:pointer;background:#ebe6d8;scroll-snap-align:start}
+.pplaces{margin:2px 0 4px;font-weight:700;color:var(--ink)}
+.pplaces:empty{display:none}
+#photoView{position:fixed;inset:0;z-index:40;background:rgba(10,20,24,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:calc(var(--safe-top,0px) + 12px) 12px calc(var(--safe-bottom,0px) + 16px)}
+#photoView[hidden]{display:none}
+#photoView img{max-width:100%;max-height:calc(100% - 80px);object-fit:contain;border-radius:8px}
+#photoView .row{gap:10px}
 .dinfo:empty{display:none}
 .dcard h3{margin:10px 0 2px;font:800 13px/1.2 Nunito,system-ui,sans-serif;color:var(--soft);letter-spacing:.03em;text-transform:uppercase}
 .tged{display:flex;gap:8px;align-items:center;margin:0 0 8px}
@@ -365,6 +373,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:#1d4450}
     <p class="note" id="remNote">Die Erinnerung erscheint, wenn das Tagebuch zur eingestellten Zeit offen ist, oder beim nächsten Öffnen danach. Echte Handy-Benachrichtigungen kommen mit der Android-App.</p>
     <div class="field"><label>Buchdeckel</label><button class="btn sm" id="openEd">Gestalten</button></div>
     <div class="field"><label>PIN zum Öffnen</label><span class="row" style="gap:6px"><span class="small" id="pinState"></span><button class="btn sm" id="pinSet">Festlegen</button><button class="btn sm" id="pinOff" hidden>Entfernen</button></span></div>
+    <div class="field" id="photoRow" hidden><label for="photoOn">Fotos des Tages zeigen</label><input type="checkbox" id="photoOn"></div>
     <div class="field" id="stepsRow" hidden><label for="stepsOn">Schritte anzeigen (Health Connect)</label><input type="checkbox" id="stepsOn"></div>
     <div class="field" id="shotRow" hidden><label for="shotOn">Screenshots erlauben</label><input type="checkbox" id="shotOn"></div>
     <div class="field" id="bioRow"><label>Fingerabdruck</label><span class="row" style="gap:6px"><span class="small" id="bioState"></span><button class="btn sm" id="bioSet">Einrichten</button></span></div>
@@ -406,12 +415,14 @@ input[type=checkbox]{width:22px;height:22px;accent-color:#1d4450}
   <div class="card dcard" role="dialog" aria-modal="true" aria-labelledby="dayT">
     <h2 id="dayT"></h2>
     <p class="dinfo" id="dayInfo"></p>
+    <div id="dayPhotoBox" hidden><h3 id="dayPhotoH">Fotos</h3><div class="pstrip" id="dayPhotos"></div><p class="pplaces" id="dayPlaces"></p></div>
     <h3>Häkchen</h3>
     <div class="tgs" id="dayTags"></div>
     <p class="small" id="dayNote" style="margin:0 0 12px"></p>
     <div class="row"><button class="btn" id="dayEditTags">Häkchen bearbeiten</button><button class="btn main" id="dayDone">Fertig</button></div>
   </div>
 </div>
+<div id="photoView" hidden><img alt="Foto des Tages"><div class="row"><button class="btn" id="pvClose">Schließen</button><button class="btn main" id="pvStick">Als Sticker einkleben</button></div></div>
 <div class="veil" id="tagVeil" hidden>
   <div class="card" role="dialog" aria-modal="true" aria-labelledby="tagT">
     <h2 id="tagT">Tages-Häkchen</h2>
@@ -2167,6 +2178,7 @@ const dayTags = d => settings.tags.filter(t => (d.tg || []).includes(t.id));
 function dlineHtml(k) {
   const out = [];
   if (stepsOn() && stepsMap[k]) out.push('<span class="st">👣 ' + fmtSteps(stepsMap[k]) + '</span>');
+  if (photosOn() && photoCnt[k]) out.push('🖼 ' + photoCnt[k]);
   const tg = dayTags(days[k] || {}).map(t => esc(t.i)).join(' ');
   if (tg) out.push(tg);
   return out.join(' · ');
@@ -2199,6 +2211,62 @@ $('#stepsOn').onchange = () => {
   else { settings.steps = false; saveSettings(); paintSteps(); toast('Schritte werden nicht mehr angezeigt.'); }
 };
 window.Ringbuch = window.Ringbuch || {};
+/* ---------- Fotos des Tages (nur in der Android-App, Bilder kommen über /_photo/<id>/t bzw. /f) ---------- */
+let photoCnt = lsGet('photoCnt') || {}, pvId = null;
+const photosOn = () => !!(window.RingbuchNative && window.__ringbuchCall && settings.photos);
+async function loadPhotoCounts(from, to) {
+  if (!photosOn()) return;
+  try {
+    const m = await window.__ringbuchCall('photosCounts', {from, to});
+    for (let k = from; k <= to; k = addDays(k, 1)) { if (m && m[k]) photoCnt[k] = m[k]; else delete photoCnt[k]; }
+    lsSet('photoCnt', photoCnt); paintSteps();
+  } catch (e) {}
+}
+async function photosConnect() {
+  const st = await window.__ringbuchCall('photosConnect', {}).catch(() => null);
+  const acc = st && st.access;
+  settings.photos = acc === 'full' || acc === 'partial'; saveSettings();
+  if (acc === 'full') toast('Fotos des Tages werden angezeigt.');
+  else if (acc === 'partial') toast('Du hast nur einzelne Fotos freigegeben. Es erscheinen nur diese.');
+  else toast('Ohne Zugriff auf die Fotos geht es nicht. Erlaube ihn in den Android-Einstellungen.');
+  $('#photoOn').checked = !!settings.photos;
+  if (settings.photos) await loadPhotoCounts(addDays(todayKey(), -AREA_DAYS), todayKey()); else paintSteps();
+}
+$('#photoOn').onchange = () => {
+  if ($('#photoOn').checked) photosConnect();
+  else { settings.photos = false; saveSettings(); paintSteps(); toast('Fotos des Tages werden nicht mehr angezeigt.'); }
+};
+async function drawDayPhotos(k) {
+  const box = $('#dayPhotoBox'); box.hidden = true;
+  if (!photosOn()) return;
+  const list = await window.__ringbuchCall('photosDay', {day: k}).catch(() => []);
+  if (dayK !== k || !list || !list.length) return;
+  $('#dayPhotoH').textContent = list.length === 1 ? '1 Foto' : list.length + ' Fotos';
+  $('#dayPhotos').innerHTML = list.map(p => `<img src="/_photo/${+p.id}/t" data-id="${+p.id}" loading="lazy" alt="Foto ${new Date(p.t).toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit'})}">`).join('');
+  box.hidden = false;
+  // Orte aus den Fotos: vergangene Tage einmal ermitteln und merken
+  let pl = k < todayKey() ? lsGet('places:' + k) : null;
+  $('#dayPlaces').textContent = pl && pl.length ? '📍 ' + pl.join(' · ') : '';
+  if (!pl) {
+    pl = await window.__ringbuchCall('photosPlaces', {day: k}).catch(() => null);
+    if (pl && k < todayKey()) lsSet('places:' + k, pl);
+    if (dayK === k && pl && pl.length) $('#dayPlaces').textContent = '📍 ' + pl.join(' · ');
+  }
+}
+$('#dayPhotos').onclick = ev => {
+  const im = ev.target.closest('img'); if (!im) return;
+  pvId = im.dataset.id; $('#photoView img').src = '/_photo/' + pvId + '/f';
+  $('#pvStick').hidden = !canEdit(dayK); $('#photoView').hidden = false;
+};
+$('#pvClose').onclick = () => { $('#photoView').hidden = true; $('#photoView img').removeAttribute('src'); };
+$('#pvStick').onclick = () => {
+  const k = dayK;
+  if ((ensure(k).stk || []).length >= 8) { toast('Höchstens 8 Sticker pro Seite'); return; }
+  $('#photoView').hidden = true; $('#dayVeil').hidden = true;
+  cropTarget = {k, x: 500, y: Math.round(PHu() / 2)};
+  cropFromUrl('/_photo/' + pvId + '/f');
+};
+
 /* Tageskarte */
 let dayK = null;
 function openDayCard(k) {
@@ -2207,6 +2275,7 @@ function openDayCard(k) {
   $('#dayT').textContent = `${WD[dt.getDay()]}, ${dt.getDate()}. ${MO[dt.getMonth()]}`;
   $('#dayInfo').textContent = stepsOn() && stepsMap[k] ? '👣 ' + fmtSteps(stepsMap[k]) + ' Schritte' : '';
   drawDayTags(); $('#dayVeil').hidden = false;
+  drawDayPhotos(k);
 }
 function drawDayTags() {
   const d = days[dayK], ok = canEdit(dayK);
@@ -2246,7 +2315,7 @@ $('#tagDone').onclick = () => {
   if (tagBack && dayK) openDayCard(dayK);
 };
 $('#tagOpen').onclick = () => { $('#setVeil').hidden = true; openTags(false); };
-window.Ringbuch.onResume = () => { if (stepsOn()) loadSteps(addDays(todayKey(), -3), todayKey()); };
+window.Ringbuch.onResume = () => { if (stepsOn()) loadSteps(addDays(todayKey(), -3), todayKey()); loadPhotoCounts(addDays(todayKey(), -3), todayKey()); };
 function syncSec() {
   $('#pinState').textContent = settings.pin ? 'aktiv' : 'aus';
   $('#pinSet').textContent = settings.pin ? 'Ändern' : 'Festlegen';
@@ -2256,6 +2325,7 @@ function syncSec() {
   // Android-App: Sichtschutz (FLAG_SECURE) und Sperre nach 60 s Hintergrund nur mit aktiver PIN
   $('#shotRow').hidden = !window.RingbuchNative; $('#shotOn').checked = settings.shots !== false;
   $('#stepsRow').hidden = !window.RingbuchNative; $('#stepsOn').checked = !!settings.steps;
+  $('#photoRow').hidden = !window.RingbuchNative; $('#photoOn').checked = !!settings.photos;
   if (window.RingbuchNative && window.__ringbuchCall) window.__ringbuchCall('setLock', {enabled: !!settings.pin, secure: settings.shots === false}).catch(() => {});
 }
 $('#pinSet').onclick = () => { $('#setVeil').hidden = true; setPin().then(() => { $('#setVeil').hidden = false; }); };
@@ -2384,7 +2454,10 @@ $('#cvCam').onchange = () => onPicked($('#cvCam'));
 $('#cvFile').onchange = () => onPicked($('#cvFile'));
 function onPicked(inp) {
   const f = inp.files[0]; inp.value = ''; if (!f) return;
-  const url = URL.createObjectURL(f), im = new Image();
+  cropFromUrl(URL.createObjectURL(f));
+}
+function cropFromUrl(url) {
+  const im = new Image();
   im.onload = () => { crop = {img: im, shape: crop.shape, zoom: 1, ox: 0, oy: 0, col: crop.col}; $('#cropZoom').value = 100; $('#cropVeil').hidden = false; drawCrop(); };
   im.onerror = () => toast('Dieses Bild kann ich nicht öffnen.');
   im.src = url;
@@ -2547,7 +2620,7 @@ window.Ringbuch = window.Ringbuch || {};
 window.Ringbuch.lock = () => { // von der App nach mehr als 60 s im Hintergrund: Buch zuklappen, PIN/Fingerabdruck verlangen
   if (!settings.pin) return;
   unlocked = false;
-  ['moodVeil', 'setVeil', 'reflVeil', 'histVeil', 'edVeil', 'cropVeil', 'dayVeil', 'tagVeil'].forEach(id => { $('#' + id).hidden = true; });
+  ['moodVeil', 'setVeil', 'reflVeil', 'histVeil', 'edVeil', 'cropVeil', 'dayVeil', 'tagVeil', 'photoView'].forEach(id => { $('#' + id).hidden = true; });
   if (!$('#pinVeil').hidden) endPin(null);
   if (!closed) closeBook();
 };
@@ -3141,6 +3214,7 @@ window.Ringbuch.onBack = () => {
   if (!$('#edVeil').hidden) { $('#edDone').click(); return true; }
   if (!$('#reflVeil').hidden) { $('#reflDone').click(); return true; }
   if (!$('#areaVeil').hidden) { $('#areaDone').click(); return true; }
+  if (!$('#photoView').hidden) { $('#pvClose').click(); return true; }
   if (!$('#tagVeil').hidden) { $('#tagDone').click(); return true; }
   if (!$('#dayVeil').hidden) { $('#dayDone').click(); return true; }
   if (!$('#histVeil').hidden) { $('#histClose').click(); return true; }
@@ -3179,6 +3253,6 @@ if (window.RingbuchNative && window.__ringbuchCall) {
     busy = false; btn.disabled = false;
   };
 }
-initCloud().then(syncSec).then(() => syncReminder(false)).then(() => loadSteps(addDays(todayKey(), -60), todayKey()));
+initCloud().then(syncSec).then(() => syncReminder(false)).then(() => { loadSteps(addDays(todayKey(), -60), todayKey()); loadPhotoCounts(addDays(todayKey(), -60), todayKey()); });
 }
 </script>
