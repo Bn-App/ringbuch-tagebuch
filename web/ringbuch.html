@@ -373,6 +373,8 @@ input[type=checkbox]{width:22px;height:22px;accent-color:#1d4450}
     <p class="note" id="remNote">Die Erinnerung erscheint, wenn das Tagebuch zur eingestellten Zeit offen ist, oder beim nächsten Öffnen danach. Echte Handy-Benachrichtigungen kommen mit der Android-App.</p>
     <div class="field"><label>Buchdeckel</label><button class="btn sm" id="openEd">Gestalten</button></div>
     <div class="field"><label>PIN zum Öffnen</label><span class="row" style="gap:6px"><span class="small" id="pinState"></span><button class="btn sm" id="pinSet">Festlegen</button><button class="btn sm" id="pinOff" hidden>Entfernen</button></span></div>
+    <div class="field"><label>Wetter für</label><span class="row" style="gap:6px"><span class="small" id="wxName">aus</span><button class="btn sm" id="wxSet">Ort wählen</button></span></div>
+    <div class="field" id="scrRow" hidden><label for="scrOn">Bildschirmzeit zeigen</label><input type="checkbox" id="scrOn"></div>
     <div class="field" id="photoRow" hidden><label for="photoOn">Fotos des Tages zeigen</label><input type="checkbox" id="photoOn"></div>
     <div class="field" id="stepsRow" hidden><label for="stepsOn">Schritte anzeigen (Health Connect)</label><input type="checkbox" id="stepsOn"></div>
     <div class="field" id="shotRow" hidden><label for="shotOn">Screenshots erlauben</label><input type="checkbox" id="shotOn"></div>
@@ -415,11 +417,22 @@ input[type=checkbox]{width:22px;height:22px;accent-color:#1d4450}
   <div class="card dcard" role="dialog" aria-modal="true" aria-labelledby="dayT">
     <h2 id="dayT"></h2>
     <p class="dinfo" id="dayInfo"></p>
+    <div id="dayWxBox" hidden><h3>Wetter</h3><p class="pplaces" id="dayWx"></p></div>
+    <div id="dayScrBox" hidden><h3>Bildschirmzeit</h3><p class="pplaces" id="dayScr"></p></div>
     <div id="dayPhotoBox" hidden><h3 id="dayPhotoH">Fotos</h3><div class="pstrip" id="dayPhotos"></div><p class="pplaces" id="dayPlaces"></p></div>
     <h3>Häkchen</h3>
     <div class="tgs" id="dayTags"></div>
     <p class="small" id="dayNote" style="margin:0 0 12px"></p>
     <div class="row"><button class="btn" id="dayEditTags">Häkchen bearbeiten</button><button class="btn main" id="dayDone">Fertig</button></div>
+  </div>
+</div>
+<div class="veil" id="wxVeil" hidden>
+  <div class="card" role="dialog" aria-modal="true" aria-labelledby="wxT">
+    <h2 id="wxT">Wetter für deinen Ort</h2>
+    <p class="small" style="margin:0 0 10px">Ohne GPS: Gib deinen Wohnort ein. Das Wetter kommt von Open-Meteo, ohne Anmeldung.</p>
+    <form class="add" id="wxForm"><input id="wxIn" maxlength="60" placeholder="z. B. Kiel" autocomplete="off"><button class="btn" type="submit">Suchen</button></form>
+    <div class="tgs" id="wxRes"></div>
+    <div class="row"><button class="btn" id="wxOff">Wetter ausschalten</button><button class="btn main" id="wxClose">Fertig</button></div>
   </div>
 </div>
 <div id="photoView" hidden><img alt="Foto des Tages"><div class="row"><button class="btn" id="pvClose">Schließen</button><button class="btn main" id="pvStick">Als Sticker einkleben</button></div></div>
@@ -1842,7 +1855,9 @@ function drawChart() {
     ['Eingetragen', `${pts.length} von ${n} Tagen`],
     ['Serie bis heute', streak === 1 ? '1 Tag' : streak + ' Tage'],
     ...stepsStats(data, pts),
-    ...tagStats(pts)
+    ...tagStats(pts),
+    ...splitStat(pts, k => wxOn() && wxMap[k] ? wxMap[k].sun : null, 'Stimmung an sonnigen Tagen'),
+    ...splitStat(pts, k => scrOn() && scrMap[k] ? scrMap[k].ms : null, 'Stimmung bei viel Bildschirmzeit')
   ].map(([a, b]) => `<div class="stat"><b>${b}</b><span>${a}</span></div>`).join('');
 }
 /* Schritte im Zeitraum: Durchschnitt und ob die Stimmung an aktiven Tagen anders ist (obere vs. untere Hälfte der Tage) */
@@ -1859,6 +1874,15 @@ function stepsStats(data, pts) {
   }
   return out;
 }
+/* Obere gegen untere Hälfte der Tage nach einem Wert (z. B. Sonnenstunden), ab 6 Tagen mit Stimmung und Wert */
+function splitStat(pts, val, label) {
+  const both = pts.filter(p => val(p.k) != null).sort((a, b) => val(a.k) - val(b.k));
+  if (both.length < 6) return [];
+  const h = Math.floor(both.length / 2), av = a => a.reduce((s, p) => s + lvl(p.m), 0) / a.length;
+  if (val(both[h - 1].k) === val(both[both.length - h].k)) return []; // kein Unterschied im Wert
+  const diff = av(both.slice(0, h)) - av(both.slice(both.length - h)); // > 0: bei hohem Wert bessere Stimmung
+  return [[label, diff > 0.5 ? 'Besser' : diff < -0.5 ? 'Schlechter' : 'Kaum anders']];
+}
 /* Häkchen: Stimmung an Tagen mit gegen Tage ohne (je mindestens 3), die deutlichsten drei */
 function tagStats(pts) {
   const res = [];
@@ -1873,7 +1897,7 @@ function tagStats(pts) {
     .map(({t, diff}) => ['Stimmung an Tagen mit ' + t.i + ' ' + t.n, diff > 0 ? 'Besser' : 'Schlechter']);
 }
 function openHist() {
-  if (stepsOn()) { const f = histData()[0]; if (f) loadSteps(f.k, todayKey()); }
+  { const f = histData()[0]; if (f) { if (stepsOn()) loadSteps(f.k, todayKey()); loadWx(f.k, todayKey()); } }
   document.querySelectorAll('#rangeSeg button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.r === range));
   $('#histVeil').hidden = false;
   if (!chartRO) { chartRO = new ResizeObserver(() => { if (!$('#histVeil').hidden) { drawChart(); fitWords(); } }); chartRO.observe($('#chart')); }
@@ -2178,6 +2202,10 @@ const dayTags = d => settings.tags.filter(t => (d.tg || []).includes(t.id));
 function dlineHtml(k) {
   const out = [];
   if (stepsOn() && stepsMap[k]) out.push('<span class="st">👣 ' + fmtSteps(stepsMap[k]) + '</span>');
+  const w = wxOn() && wxMap[k];
+  if (w) out.push(wxIcon(w.c) + ' ' + Math.round(w.hi) + '°');
+  const sc = scrOn() && scrMap[k];
+  if (sc) out.push('📱 ' + fmtDur(sc.ms));
   if (photosOn() && photoCnt[k]) out.push('🖼 ' + photoCnt[k]);
   const tg = dayTags(days[k] || {}).map(t => esc(t.i)).join(' ');
   if (tg) out.push(tg);
@@ -2267,6 +2295,79 @@ $('#pvStick').onclick = () => {
   cropFromUrl('/_photo/' + pvId + '/f');
 };
 
+/* ---------- Wetter (Open-Meteo, ohne Anmeldung; Ort einmal wählen, kein GPS) ---------- */
+let wxMap = lsGet('wx') || {};
+const wxOn = () => !!(settings.wx && settings.wx.lat != null);
+const WX = [[0, '☀️', 'Sonnig'], [1, '🌤', 'Überwiegend sonnig'], [2, '⛅', 'Teils bewölkt'], [3, '☁️', 'Bedeckt'], [48, '🌫', 'Nebel'], [57, '🌦', 'Nieselregen'],
+  [67, '🌧', 'Regen'], [77, '🌨', 'Schnee'], [82, '🌦', 'Regenschauer'], [86, '🌨', 'Schneeschauer'], [99, '⛈', 'Gewitter']];
+const wxRow = c => WX.find(x => c <= x[0]) || WX[WX.length - 1];
+const wxIcon = c => wxRow(c)[1], wxText = c => wxRow(c)[2];
+function fmtDur(ms) { const m = Math.round(ms / 60000), h = Math.floor(m / 60); return h ? h + ':' + String(m % 60).padStart(2, '0') + ' Std.' : m + ' Min.'; }
+async function loadWx(from, to) {
+  if (!wxOn()) return;
+  const t = todayKey(), {lat, lon} = settings.wx;
+  if (from < addDays(t, -1000)) from = addDays(t, -1000);
+  const need = []; for (let k = from; k <= to; k = addDays(k, 1)) if (!wxMap[k] || k >= addDays(t, -6)) need.push(k); // die letzten Tage werden noch nachgebessert
+  if (!need.length) return;
+  const q = 'latitude=' + lat + '&longitude=' + lon + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,sunshine_duration,sunrise,sunset&timezone=auto';
+  const urls = [], recent = addDays(t, -80);
+  if (need[0] < recent) urls.push(`https://archive-api.open-meteo.com/v1/archive?${q}&start_date=${need[0]}&end_date=${addDays(recent, -1) < need[need.length - 1] ? addDays(recent, -1) : need[need.length - 1]}`);
+  if (need[need.length - 1] >= recent) urls.push(`https://api.open-meteo.com/v1/forecast?${q}&past_days=${Math.min(92, Math.max(1, Math.round((dateOf(t) - dateOf(need[0] > recent ? need[0] : recent)) / 864e5) + 1))}&forecast_days=1`);
+  for (const url of urls) {
+    try {
+      const j = await (await fetch(url)).json(), d = j.daily; if (!d || !d.time) continue;
+      const hm = s => s ? s.slice(11, 16) : '';
+      d.time.forEach((k, i) => { if (d.temperature_2m_max[i] == null) return; wxMap[k] = {c: d.weather_code[i] || 0, hi: d.temperature_2m_max[i], lo: d.temperature_2m_min[i], p: d.precipitation_sum[i] || 0, sun: d.sunshine_duration[i] || 0, sr: hm(d.sunrise && d.sunrise[i]), ss: hm(d.sunset && d.sunset[i])}; });
+    } catch (e) {}
+  }
+  lsSet('wx', wxMap); paintSteps();
+}
+$('#wxSet').onclick = () => { $('#setVeil').hidden = true; $('#wxIn').value = settings.wx ? settings.wx.name.split(',')[0] : ''; $('#wxRes').innerHTML = ''; $('#wxVeil').hidden = false; };
+$('#wxForm').onsubmit = async ev => {
+  ev.preventDefault(); const q = $('#wxIn').value.trim(); if (!q) return;
+  $('#wxRes').innerHTML = '<span class="small">Suche …</span>';
+  try {
+    const j = await (await fetch('https://geocoding-api.open-meteo.com/v1/search?count=6&language=de&name=' + encodeURIComponent(q))).json();
+    const res = j.results || [];
+    $('#wxRes').innerHTML = res.length ? res.map((x, i) => `<button data-i="${i}">${esc([x.name, x.admin1, x.country_code].filter(Boolean).join(', '))}</button>`).join('') : '<span class="small">Nichts gefunden.</span>';
+    $('#wxRes').onclick = e => {
+      const b = e.target.closest('button'); if (!b) return; const x = res[+b.dataset.i];
+      settings.wx = {name: [x.name, x.admin1].filter(Boolean).join(', '), lat: +x.latitude.toFixed(3), lon: +x.longitude.toFixed(3)}; saveSettings();
+      wxMap = {}; lsSet('wx', wxMap);
+      document.querySelectorAll('#wxRes button').forEach(y => y.setAttribute('aria-pressed', y === b));
+      toast('Wetter für ' + x.name); loadWx(addDays(todayKey(), -AREA_DAYS), todayKey());
+    };
+  } catch (e) { $('#wxRes').innerHTML = '<span class="small">Keine Verbindung zum Wetterdienst.</span>'; }
+};
+$('#wxOff').onclick = () => { settings.wx = null; saveSettings(); wxMap = {}; lsSet('wx', wxMap); paintSteps(); $('#wxVeil').hidden = true; toast('Wetter ausgeschaltet'); };
+$('#wxClose').onclick = () => { $('#wxVeil').hidden = true; render(); };
+/* ---------- Bildschirmzeit (Android-Nutzungsdaten; Android hebt sie nur einige Tage auf, ältere Tage merkt sich die Seite) ---------- */
+let scrMap = lsGet('scr') || {};
+const scrOn = () => !!(window.RingbuchNative && window.__ringbuchCall && settings.screen);
+async function loadScr(from, to) {
+  if (!scrOn()) return;
+  try {
+    const m = await window.__ringbuchCall('screenDaily', {from, to});
+    Object.entries(m || {}).forEach(([k, v]) => { if (v && v.ms > 0) scrMap[k] = v; });
+    lsSet('scr', scrMap); paintSteps();
+  } catch (e) {}
+}
+async function scrCheck() {
+  const st = await window.__ringbuchCall('screenStatus', {}).catch(() => null);
+  if (st && st.granted) { if (scrWaiting) { scrWaiting = false; toast('Bildschirmzeit wird angezeigt.'); } loadScr(addDays(todayKey(), -9), todayKey()); }
+  else if (scrWaiting) { scrWaiting = false; settings.screen = false; saveSettings(); $('#scrOn').checked = false; toast('Ohne Nutzungszugriff geht es nicht.'); }
+}
+let scrWaiting = false;
+$('#scrOn').onchange = async () => {
+  if (!$('#scrOn').checked) { settings.screen = false; saveSettings(); paintSteps(); toast('Bildschirmzeit wird nicht mehr angezeigt.'); return; }
+  settings.screen = true; saveSettings();
+  const st = await window.__ringbuchCall('screenStatus', {}).catch(() => null);
+  if (st && st.granted) { scrWaiting = true; scrCheck(); return; }
+  scrWaiting = true;
+  toast('Erlaube bei „Ringbuch“ den Nutzungszugriff und komm dann zurück.');
+  setTimeout(() => window.__ringbuchCall('screenOpenSettings', {}).catch(() => {}), 900);
+};
+
 /* Tageskarte */
 let dayK = null;
 function openDayCard(k) {
@@ -2275,6 +2376,13 @@ function openDayCard(k) {
   $('#dayT').textContent = `${WD[dt.getDay()]}, ${dt.getDate()}. ${MO[dt.getMonth()]}`;
   $('#dayInfo').textContent = stepsOn() && stepsMap[k] ? '👣 ' + fmtSteps(stepsMap[k]) + ' Schritte' : '';
   drawDayTags(); $('#dayVeil').hidden = false;
+  const w = wxOn() && wxMap[k];
+  $('#dayWxBox').hidden = !w;
+  if (w) $('#dayWx').textContent = `${wxIcon(w.c)} ${wxText(w.c)} · ${Math.round(w.lo)}° bis ${Math.round(w.hi)}°` + (w.p >= 0.2 ? ` · ${String(Math.round(w.p * 10) / 10).replace('.', ',')} mm Regen` : '')
+    + ` · ${fmtDur(w.sun * 1000)} Sonne` + (w.sr ? ` · ☀ ${w.sr}–${w.ss}` : '');
+  const sc = scrOn() && scrMap[k];
+  $('#dayScrBox').hidden = !sc;
+  if (sc) $('#dayScr').textContent = `📱 ${fmtDur(sc.ms)} · ${sc.unlocks}× entsperrt` + (sc.top && sc.top.length ? ' · am meisten: ' + sc.top.map(a => `${a.n} (${fmtDur(a.ms)})`).join(', ') : '');
   drawDayPhotos(k);
 }
 function drawDayTags() {
@@ -2315,7 +2423,7 @@ $('#tagDone').onclick = () => {
   if (tagBack && dayK) openDayCard(dayK);
 };
 $('#tagOpen').onclick = () => { $('#setVeil').hidden = true; openTags(false); };
-window.Ringbuch.onResume = () => { if (stepsOn()) loadSteps(addDays(todayKey(), -3), todayKey()); loadPhotoCounts(addDays(todayKey(), -3), todayKey()); };
+window.Ringbuch.onResume = () => { if (stepsOn()) loadSteps(addDays(todayKey(), -3), todayKey()); loadPhotoCounts(addDays(todayKey(), -3), todayKey()); loadWx(addDays(todayKey(), -3), todayKey()); if (settings.screen) scrCheck(); };
 function syncSec() {
   $('#pinState').textContent = settings.pin ? 'aktiv' : 'aus';
   $('#pinSet').textContent = settings.pin ? 'Ändern' : 'Festlegen';
@@ -2326,6 +2434,8 @@ function syncSec() {
   $('#shotRow').hidden = !window.RingbuchNative; $('#shotOn').checked = settings.shots !== false;
   $('#stepsRow').hidden = !window.RingbuchNative; $('#stepsOn').checked = !!settings.steps;
   $('#photoRow').hidden = !window.RingbuchNative; $('#photoOn').checked = !!settings.photos;
+  $('#scrRow').hidden = !window.RingbuchNative; $('#scrOn').checked = !!settings.screen;
+  $('#wxName').textContent = settings.wx ? settings.wx.name : 'aus';
   if (window.RingbuchNative && window.__ringbuchCall) window.__ringbuchCall('setLock', {enabled: !!settings.pin, secure: settings.shots === false}).catch(() => {});
 }
 $('#pinSet').onclick = () => { $('#setVeil').hidden = true; setPin().then(() => { $('#setVeil').hidden = false; }); };
@@ -2620,7 +2730,7 @@ window.Ringbuch = window.Ringbuch || {};
 window.Ringbuch.lock = () => { // von der App nach mehr als 60 s im Hintergrund: Buch zuklappen, PIN/Fingerabdruck verlangen
   if (!settings.pin) return;
   unlocked = false;
-  ['moodVeil', 'setVeil', 'reflVeil', 'histVeil', 'edVeil', 'cropVeil', 'dayVeil', 'tagVeil', 'photoView'].forEach(id => { $('#' + id).hidden = true; });
+  ['moodVeil', 'setVeil', 'reflVeil', 'histVeil', 'edVeil', 'cropVeil', 'dayVeil', 'tagVeil', 'photoView', 'wxVeil'].forEach(id => { $('#' + id).hidden = true; });
   if (!$('#pinVeil').hidden) endPin(null);
   if (!closed) closeBook();
 };
@@ -3215,6 +3325,7 @@ window.Ringbuch.onBack = () => {
   if (!$('#reflVeil').hidden) { $('#reflDone').click(); return true; }
   if (!$('#areaVeil').hidden) { $('#areaDone').click(); return true; }
   if (!$('#photoView').hidden) { $('#pvClose').click(); return true; }
+  if (!$('#wxVeil').hidden) { $('#wxClose').click(); return true; }
   if (!$('#tagVeil').hidden) { $('#tagDone').click(); return true; }
   if (!$('#dayVeil').hidden) { $('#dayDone').click(); return true; }
   if (!$('#histVeil').hidden) { $('#histClose').click(); return true; }
@@ -3253,6 +3364,6 @@ if (window.RingbuchNative && window.__ringbuchCall) {
     busy = false; btn.disabled = false;
   };
 }
-initCloud().then(syncSec).then(() => syncReminder(false)).then(() => { loadSteps(addDays(todayKey(), -60), todayKey()); loadPhotoCounts(addDays(todayKey(), -60), todayKey()); });
+initCloud().then(syncSec).then(() => syncReminder(false)).then(() => { loadSteps(addDays(todayKey(), -60), todayKey()); loadPhotoCounts(addDays(todayKey(), -60), todayKey()); loadWx(addDays(todayKey(), -60), todayKey()); loadScr(addDays(todayKey(), -9), todayKey()); });
 }
 </script>
