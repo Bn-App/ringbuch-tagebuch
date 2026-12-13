@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!-- Schriftarten (Google Fonts) der Seite und Update-Suche; Tagebuchdaten bleiben lokal. -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -19,21 +18,8 @@
     <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
 
-    <!-- Bildschirmzeit pro Tag (Sonderzugriff „Nutzungszugriff“, vom Nutzer in den Einstellungen erteilt, docs/SPEC.md 8g) -->
-    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"
-        tools:ignore="ProtectedPermissions" />
-
     <queries>
         <package android:name="com.google.android.apps.healthdata" />
-        <!-- Namen der meistgenutzten Apps und der Startbildschirm (wird nicht mitgezählt) -->
-        <intent>
-            <action android:name="android.intent.action.MAIN" />
-            <category android:name="android.intent.category.LAUNCHER" />
-        </intent>
-        <intent>
-            <action android:name="android.intent.action.MAIN" />
-            <category android:name="android.intent.category.HOME" />
-        </intent>
     </queries>
 
     <application

@@ -252,7 +252,7 @@ ProGuard-Regel nicht vergessen: `-keepclassmembers class de.ringbuch.bridge.Nati
 
 ## 8e. Tageszeile und Tages-Häkchen
 
-- Tageszeile neben dem Wochentag (`.dline`): Schritte und die Symbole der gesetzten Häkchen. Antippen öffnet die Tageskarte (`#dayVeil`). Weitere Tagesdaten (Fotos, Wetter, Bildschirmzeit) kommen später in dieselbe Zeile und Karte.
+- Tageszeile neben dem Wochentag (`.dline`): Schritte und die Symbole der gesetzten Häkchen. Antippen öffnet die Tageskarte (`#dayVeil`). Wetter steht ebenfalls in der Zeile, Fotos nur in der Karte.
 - Häkchen: `settings.tags = [{id, i (Symbol), n (Name)}]`, Standard ☕ Kaffee, 🍷 Alkohol, 🌳 Draußen, 👥 Leute getroffen, 🏃 Sport, 🧘 Entspannung; höchstens 12, bearbeitbar unter Einstellungen → Tages-Häkchen. Pro Tag `tg: [id]` im Tagesdokument (nur gespeichert, wenn nicht leer).
 - Setzen über die Tageskarte, erreichbar auch über den Knopf rechts in der Überschrift „Rückblick auf den Tag“. Gleiche Bearbeitungsregel wie die Seite (heute und gestern).
 - Verlauf: je Häkchen Stimmung an Tagen mit gegen ohne (je mindestens 3 Tage), angezeigt ab 0,5 Stufen Unterschied, die deutlichsten drei.
@@ -265,11 +265,11 @@ ProGuard-Regel nicht vergessen: `-keepclassmembers class de.ringbuch.bridge.Nati
 - Orte: GPS aus EXIF (`setRequireOriginal`), Punkte innerhalb 300 m zusammengefasst, höchstens 8, Name über `Geocoder` (Ort/Straße/Sehenswürdigkeit, Ortschaft). Vergangene Tage werden in `rb:places:<Tag>` gemerkt.
 - Seite: keine Anzeige in der Tageszeile (Anzahl nur im Zwischenspeicher `rb:photoCnt`), Fotoleiste und Orte in der Tageskarte, große Ansicht mit „Als Sticker einkleben“ (öffnet das Zuschneiden, nur bearbeitbare Tage).
 
-## 8g. Wetter und Bildschirmzeit
+## 8g. Wetter
 
 - Wetter (auch im Browser): Ort einmal unter Einstellungen → „Wetter für“ suchen (Open-Meteo-Geocoding), gespeichert als `settings.wx = {name, lat, lon}` (3 Nachkommastellen). Tageswerte von `api.open-meteo.com` (`past_days` bis 92) bzw. `archive-api.open-meteo.com` für ältere Tage: Wettercode, Höchst-/Tiefstwert, Niederschlag, Sonnenscheindauer, Sonnenauf-/untergang. Zwischenspeicher `rb:wx`, die letzten 6 Tage werden nachgeladen.
-- Bildschirmzeit (nur App): Sonderzugriff „Nutzungszugriff“ (`PACKAGE_USAGE_STATS`). `de.ringbuch.usage.ScreenTime` wertet `UsageEvents` pro Kalendertag aus (Vordergrundzeit je App, ohne Startbildschirm und Systemoberfläche; Entsperrungen = `KEYGUARD_HIDDEN`; die drei meistgenutzten Apps). Brücke: `screenStatus`, `screenOpenSettings`, `screenDaily {from,to}`. Android hält die Ereignisse nur einige Tage, die Seite merkt sich alle Tage in `rb:scr`.
-- Anzeige: Tageszeile nur Wettersymbol + Höchstwert; Bildschirmzeit nur in der Tageskarte. Tageskarte mit Details. Verlauf: „Stimmung an sonnigen Tagen“ und „Stimmung bei viel Bildschirmzeit“ (obere gegen untere Hälfte der Tage, ab 6 Tagen).
+- Anzeige: Tageszeile Wettersymbol + Höchstwert, Tageskarte mit Details. Verlauf: „Stimmung an sonnigen Tagen“ (obere gegen untere Hälfte der Tage, ab 6 Tagen).
+- Bildschirmzeit wurde wieder entfernt (auf Wunsch); alte Zwischenspeicher `rb:scr` werden gelöscht.
 
 ## 9. Meilensteine
 
