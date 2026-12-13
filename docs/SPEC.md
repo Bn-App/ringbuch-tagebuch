@@ -242,6 +242,14 @@ ProGuard-Regel nicht vergessen: `-keepclassmembers class de.ringbuch.bridge.Nati
 - Verblassen: Gewicht eines Eintrags halbiert sich alle 10 Tage; Füllstand = 1 − e^(−Summe/3). Grün = Füllstand(Genährtes) · (1 − D · Füllstand(Belastungen)), D = 0,2 + 0,5 · p², p = Anteil der Rückblick-Tage der letzten 3 Wochen mit Belastung in dem Bereich (mind. 5 Tage als Nenner). Einzelne Belastungen dämpfen leicht, anhaltende deutlich (bis 70 %), nie auf null; Rot zeigt die Belastungen allein. Wer einen Bereich länger nicht erwähnt, sieht ihn sinken.
 - Antippen eines Bereichs zeigt, welche Begriffe ihn in den letzten 30 Tagen genährt bzw. belastet haben.
 
+## 8d. Schritte aus Health Connect
+
+- Nur in der App, Schalter „Schritte anzeigen (Health Connect)“ in den Einstellungen (`settings.steps`). Nur lesen: `READ_STEPS`, dazu `READ_HEALTH_DATA_HISTORY`, wenn das Gerät es anbietet (sonst liefert Health Connect nur 30 Tage vor der Freigabe).
+- `de.ringbuch.health.StepsReader`: `aggregateGroupByPeriod` mit `StepsRecord.COUNT_TOTAL` pro Kalendertag. Health Connect fasst die Quellen (z. B. Samsung Health, Uhr) ohne Doppelzählung zusammen.
+- Brücke: `stepsStatus`, `stepsConnect` (Berechtigungsdialog, bei veraltetem Health Connect Play Store), `stepsDaily {from, to}` → `{"JJJJ-MM-TT": Schritte}`, höchstens 400 Tage pro Abruf.
+- `HealthRationaleActivity` (+ Alias für `VIEW_PERMISSION_USAGE`) öffnet die Datenschutzerklärung, Pflicht für den Dialog.
+- Seite: Zwischenspeicher `rb:steps`, Laden beim Start (60 Tage), bei `Ringbuch.onResume` (3 Tage) und beim Öffnen des Verlaufs (Zeitraum). Anzeige neben dem Wochentag (👣), im Verlauf blasse grüne Säulen hinter der Stimmungslinie, Kennzahlen „Schritte am Tag“ (Ø) und „Stimmung an aktiven Tagen“ (obere gegen untere Hälfte der Tage nach Schritten, ab 6 Tagen mit beidem; Unterschied > 0,5 Stufen).
+
 ## 9. Meilensteine
 
 1. **M1 Hülle:** Projekt, WebView mit `ringbuch.html`, Shim mit lokalem Speicher, Fotoauswahl, Zurück-Taste. Erste signierte Release-APK über den Workflow (`v0.1.0`) und Installation auf dem Fold.

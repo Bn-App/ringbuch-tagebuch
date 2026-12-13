@@ -171,6 +171,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .head{position:absolute;left:calc(var(--u)*110);top:calc(var(--u)*28);font-family:Caveat,cursive;line-height:1;pointer-events:none}
 .head small{display:block;font-size:calc(var(--u)*40);color:var(--soft);font-weight:500}
 .head b{display:block;font-size:calc(var(--u)*70);font-weight:700}
+.head .stp{margin-left:calc(var(--u)*18);color:#2f8a4f;font-weight:700}
+.head .stp:empty{display:none}
 .lock{display:inline-block;margin-left:.3em;font:800 calc(var(--u)*22)/1 Nunito,sans-serif;background:#e3ddcc;color:#5d6472;padding:.3em .55em;border-radius:99px;vertical-align:.5em}
 .today{display:inline-block;margin-left:.3em;font:800 calc(var(--u)*24)/1 Nunito,sans-serif;background:#f6c34a;color:#4a3300;padding:.3em .55em;border-radius:99px;vertical-align:.5em}
 .mood{position:absolute;right:calc(var(--u)*50);top:calc(var(--u)*22);width:calc(var(--u)*118);height:calc(var(--u)*118);border-radius:50%;display:flex;align-items:center;justify-content:center;transform:rotate(-6deg);z-index:3}
@@ -349,6 +351,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:#1d4450}
     <p class="note" id="remNote">Die Erinnerung erscheint, wenn das Tagebuch zur eingestellten Zeit offen ist, oder beim nächsten Öffnen danach. Echte Handy-Benachrichtigungen kommen mit der Android-App.</p>
     <div class="field"><label>Buchdeckel</label><button class="btn sm" id="openEd">Gestalten</button></div>
     <div class="field"><label>PIN zum Öffnen</label><span class="row" style="gap:6px"><span class="small" id="pinState"></span><button class="btn sm" id="pinSet">Festlegen</button><button class="btn sm" id="pinOff" hidden>Entfernen</button></span></div>
+    <div class="field" id="stepsRow" hidden><label for="stepsOn">Schritte anzeigen (Health Connect)</label><input type="checkbox" id="stepsOn"></div>
     <div class="field" id="shotRow" hidden><label for="shotOn">Screenshots erlauben</label><input type="checkbox" id="shotOn"></div>
     <div class="field" id="bioRow"><label>Fingerabdruck</label><span class="row" style="gap:6px"><span class="small" id="bioState"></span><button class="btn sm" id="bioSet">Einrichten</button></span></div>
     <div class="field"><label>Begriffe den Bedürfnissen zuordnen</label><button class="btn sm" id="areaAll">Zuordnen</button></div>
@@ -377,6 +380,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:#1d4450}
       <div class="seg" id="rangeSeg"><button data-r="7">Woche</button><button data-r="30">Monat</button><button data-r="90">3 Mon.</button><button data-r="0">Alles</button></div></div>
     <div class="chart" id="chart"></div>
     <div class="dist" id="dist"></div>
+    <p class="small" id="stepsLeg" style="margin:2px 0 0;color:#2f8a4f;font-weight:700" hidden></p>
     <div class="stats" id="stats"></div>
     <div class="wbox needbox" id="needs" hidden></div>
     <div class="words" id="words"></div>
@@ -834,7 +838,7 @@ function buildPage(k, side, live) {
   const nb = isNb(k), dt = nb ? new Date() : dateOf(k), isToday = !nb && k === todayKey(), future = !nb && k > todayKey(), lock = lockOf(k), ed = live && !lock;
   if (!ed) el.classList.remove('edit');
   el.innerHTML = `<div class="paper ${settings.paper === 'kariert' ? 'grid' : 'lined'}"></div>
-    ${nb ? `<div class="head"><small>Notizbuch</small><b>Seite ${nbNum(k)}</b></div>` : `<div class="head"><small>${WD[dt.getDay()]}</small><b>${dt.getDate()}. ${MO[dt.getMonth()]}${isToday ? '<span class="today">Heute</span>' : lock ? '<span class="lock">' + (future ? 'Noch nicht dran' : 'Nur lesen') + '</span>' : ''}</b></div>`}
+    ${nb ? `<div class="head"><small>Notizbuch</small><b>Seite ${nbNum(k)}</b></div>` : `<div class="head"><small>${WD[dt.getDay()]}<span class="stp">${stepsTxt(k)}</span></small><b>${dt.getDate()}. ${MO[dt.getMonth()]}${isToday ? '<span class="today">Heute</span>' : lock ? '<span class="lock">' + (future ? 'Noch nicht dran' : 'Nur lesen') + '</span>' : ''}</b></div>`}
     <canvas class="ink"></canvas><div class="texts"></div>`;
   const m0 = MOODS.find(x => x.k === d.mood);
   if (!nb && !future && (m0 || !lock)) {
@@ -1740,6 +1744,14 @@ function drawChart() {
     svg += `<line x1="${L}" x2="${W - Rr}" y1="${y(l)}" y2="${y(l)}" stroke="#d9d2bf" stroke-width="1" ${l % 3 ? 'stroke-dasharray="2 5"' : ''}/>`;
     svg += faceSvg(m).replace('<svg ', `<svg x="4" y="${y(l) - fs / 2}" width="${fs}" height="${fs}" `);
   });
+  // Schritte als blasse Säulen hinter der Stimmung (oben = viele Schritte)
+  const stp = stepsOn() ? data.map((d, i) => ({i, k: d.k, n: stepsMap[d.k] || 0})).filter(d => d.n) : [];
+  if (stp.length) {
+    const mx = Math.max(...stp.map(d => d.n)), bw = Math.max(2, Math.min(18, pw / n * 0.7));
+    stp.forEach(d => { const h = d.n / mx * ph; svg += `<rect x="${x(d.i) - bw / 2}" y="${T + ph - h}" width="${bw}" height="${h}" rx="${Math.min(3, bw / 2)}" fill="#2f8a4f" opacity=".16"><title>${fmtSteps(d.n)} Schritte</title></rect>`; });
+    $('#stepsLeg').textContent = `Grüne Säulen = Schritte am Tag (höchste: ${fmtSteps(mx)})`;
+  }
+  $('#stepsLeg').hidden = !stp.length;
   // x-Achse
   const maxTicks = Math.max(2, Math.floor(pw / (W < 520 ? 64 : 80)));
   const every = Math.max(1, Math.ceil(n / maxTicks));
@@ -1756,7 +1768,7 @@ function drawChart() {
   const r = n > 60 ? 4.5 : 7;
   pts.forEach(p => {
     const m = MOODS[lvl(p.m)], dt = dateOf(p.k);
-    svg += `<g class="pt" data-k="${p.k}"><circle cx="${x(p.i)}" cy="${y(lvl(p.m))}" r="${Math.max(r + 9, 14)}" fill="transparent"/><circle cx="${x(p.i)}" cy="${y(lvl(p.m))}" r="${r}" fill="${m.c}" stroke="#fff" stroke-width="2.5"/><title>${WD[dt.getDay()]}, ${dt.getDate()}. ${MO[dt.getMonth()]}: ${m.n}</title></g>`;
+    svg += `<g class="pt" data-k="${p.k}"><circle cx="${x(p.i)}" cy="${y(lvl(p.m))}" r="${Math.max(r + 9, 14)}" fill="transparent"/><circle cx="${x(p.i)}" cy="${y(lvl(p.m))}" r="${r}" fill="${m.c}" stroke="#fff" stroke-width="2.5"/><title>${WD[dt.getDay()]}, ${dt.getDate()}. ${MO[dt.getMonth()]}: ${m.n}${stepsOn() && stepsMap[p.k] ? ' · ' + fmtSteps(stepsMap[p.k]) + ' Schritte' : ''}</title></g>`;
   });
   box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Stimmungsverlauf">${svg}</svg>` + (pts.length ? '' : '<div class="empty-chart">In diesem Zeitraum hast du noch keine Stimmung eingetragen.</div>');
   // Kennzahlen
@@ -1776,10 +1788,26 @@ function drawChart() {
     ['Am häufigsten', top],
     ['Tendenz', trend],
     ['Eingetragen', `${pts.length} von ${n} Tagen`],
-    ['Serie bis heute', streak === 1 ? '1 Tag' : streak + ' Tage']
+    ['Serie bis heute', streak === 1 ? '1 Tag' : streak + ' Tage'],
+    ...stepsStats(data, pts)
   ].map(([a, b]) => `<div class="stat"><b>${b}</b><span>${a}</span></div>`).join('');
 }
+/* Schritte im Zeitraum: Durchschnitt und ob die Stimmung an aktiven Tagen anders ist (obere vs. untere Hälfte der Tage) */
+function stepsStats(data, pts) {
+  if (!stepsOn()) return [];
+  const ds = data.map(d => stepsMap[d.k] || 0).filter(Boolean);
+  if (!ds.length) return [['Schritte am Tag', '–']];
+  const out = [['Schritte am Tag', 'Ø ' + fmtSteps(ds.reduce((a, b) => a + b, 0) / ds.length)]];
+  const both = pts.filter(p => stepsMap[p.k]).sort((a, b) => stepsMap[a.k] - stepsMap[b.k]);
+  if (both.length >= 6) {
+    const h = Math.floor(both.length / 2), av = a => a.reduce((s, p) => s + lvl(p.m), 0) / a.length;
+    const diff = av(both.slice(0, h)) - av(both.slice(both.length - h)); // > 0: aktive Tage besser (kleinere Stufe = besser)
+    out.push(['Stimmung an aktiven Tagen', diff > 0.5 ? 'Besser' : diff < -0.5 ? 'Schlechter' : 'Kaum anders']);
+  }
+  return out;
+}
 function openHist() {
+  if (stepsOn()) { const f = histData()[0]; if (f) loadSteps(f.k, todayKey()); }
   document.querySelectorAll('#rangeSeg button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.r === range));
   $('#histVeil').hidden = false;
   if (!chartRO) { chartRO = new ResizeObserver(() => { if (!$('#histVeil').hidden) { drawChart(); fitWords(); } }); chartRO.observe($('#chart')); }
@@ -2075,6 +2103,40 @@ async function bioUnlock() {
     return true;
   } catch (e) { toast('Fingerabdruck nicht erkannt. Nimm den PIN.'); return false; }
 }
+/* ---------- Schritte aus Health Connect (nur in der Android-App) ---------- */
+let stepsMap = lsGet('steps') || {}, stepsBusy = null;
+const stepsOn = () => !!(window.RingbuchNative && window.__ringbuchCall && settings.steps);
+const fmtSteps = n => Math.round(n).toLocaleString('de-DE');
+function stepsTxt(k) { return stepsOn() && stepsMap[k] ? '👣 ' + fmtSteps(stepsMap[k]) : ''; }
+function paintSteps() {
+  document.querySelectorAll('.page[data-k] .head .stp').forEach(e => { e.textContent = stepsTxt(e.closest('.page').dataset.k); });
+  if (!$('#histVeil').hidden) drawChart();
+}
+async function loadSteps(from, to) {
+  if (!stepsOn()) return;
+  if (from < addDays(to, -400)) from = addDays(to, -400); // Health Connect liefert nicht beliebig viele Tage auf einmal
+  try {
+    const m = await window.__ringbuchCall('stepsDaily', {from, to});
+    for (let k = from; k <= to; k = addDays(k, 1)) { if (m && m[k]) stepsMap[k] = m[k]; else delete stepsMap[k]; }
+    lsSet('steps', stepsMap); paintSteps();
+  } catch (e) {}
+}
+async function stepsConnect() {
+  const st = await window.__ringbuchCall('stepsConnect', {}).catch(() => null);
+  if (st && st.granted) { settings.steps = true; saveSettings(); toast('Schritte werden angezeigt.'); await loadSteps(addDays(todayKey(), -AREA_DAYS), todayKey()); }
+  else {
+    settings.steps = false; saveSettings();
+    toast(!st ? 'Health Connect antwortet nicht.' : st.needsUpdate ? 'Health Connect muss erst aktualisiert werden. Danach noch einmal einschalten.'
+      : !st.available ? 'Health Connect gibt es auf diesem Gerät nicht.' : 'Ohne Erlaubnis für Schritte geht es nicht. Erlaube sie in Health Connect.');
+  }
+  $('#stepsOn').checked = !!settings.steps; paintSteps();
+}
+$('#stepsOn').onchange = () => {
+  if ($('#stepsOn').checked) stepsConnect();
+  else { settings.steps = false; saveSettings(); paintSteps(); toast('Schritte werden nicht mehr angezeigt.'); }
+};
+window.Ringbuch = window.Ringbuch || {};
+window.Ringbuch.onResume = () => { if (stepsOn()) loadSteps(addDays(todayKey(), -3), todayKey()); };
 function syncSec() {
   $('#pinState').textContent = settings.pin ? 'aktiv' : 'aus';
   $('#pinSet').textContent = settings.pin ? 'Ändern' : 'Festlegen';
@@ -2083,6 +2145,7 @@ function syncSec() {
   $('#bioSet').textContent = settings.bio ? 'Neu einrichten' : 'Einrichten';
   // Android-App: Sichtschutz (FLAG_SECURE) und Sperre nach 60 s Hintergrund nur mit aktiver PIN
   $('#shotRow').hidden = !window.RingbuchNative; $('#shotOn').checked = settings.shots !== false;
+  $('#stepsRow').hidden = !window.RingbuchNative; $('#stepsOn').checked = !!settings.steps;
   if (window.RingbuchNative && window.__ringbuchCall) window.__ringbuchCall('setLock', {enabled: !!settings.pin, secure: settings.shots === false}).catch(() => {});
 }
 $('#pinSet').onclick = () => { $('#setVeil').hidden = true; setPin().then(() => { $('#setVeil').hidden = false; }); };
@@ -3004,6 +3067,6 @@ if (window.RingbuchNative && window.__ringbuchCall) {
     busy = false; btn.disabled = false;
   };
 }
-initCloud().then(syncSec).then(() => syncReminder(false));
+initCloud().then(syncSec).then(() => syncReminder(false)).then(() => loadSteps(addDays(todayKey(), -60), todayKey()));
 }
 </script>

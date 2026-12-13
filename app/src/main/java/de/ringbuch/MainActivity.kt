@@ -38,6 +38,7 @@ import de.ringbuch.notify.MoodReminder
 import de.ringbuch.drive.DriveAuth
 import de.ringbuch.drive.DriveBackup
 import de.ringbuch.drive.DriveBackupWorker
+import androidx.health.connect.client.PermissionController
 import org.json.JSONObject
 import de.ringbuch.store.LocalStore
 import de.ringbuch.update.AppUpdater
@@ -75,6 +76,13 @@ class MainActivity : AppCompatActivity() {
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             pendingPermission?.invoke(granted)
             pendingPermission = null
+        }
+
+    private var pendingHealth: (() -> Unit)? = null
+    private val healthPermission =
+        registerForActivityResult(PermissionController.createRequestPermissionResultContract()) { _ ->
+            val cb = pendingHealth; pendingHealth = null
+            cb?.invoke()
         }
 
     private var pendingDrive: ((String?) -> Unit)? = null
@@ -138,6 +146,14 @@ class MainActivity : AppCompatActivity() {
                         pendingDrive = onResult
                         driveConsent.launch(androidx.activity.result.IntentSenderRequest.Builder(r.pendingIntent!!.intentSender).build())
                     } catch (e: Exception) { onResult(null) }
+                }
+            }
+            override fun requestHealth(permissions: Set<String>, onResult: () -> Unit) {
+                runOnUiThread {
+                    pendingHealth?.invoke()
+                    pendingHealth = onResult
+                    skipLockOnce = true // der Dialog verlässt die App kurz
+                    try { healthPermission.launch(permissions) } catch (e: Exception) { pendingHealth = null; onResult() }
                 }
             }
             override fun unlock(onResult: (String) -> Unit) { runOnUiThread { biometric.prompt(onResult) } }
