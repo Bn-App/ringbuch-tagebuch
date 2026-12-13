@@ -374,7 +374,6 @@ input[type=checkbox]{width:22px;height:22px;accent-color:#1d4450}
     <div class="field"><label>Buchdeckel</label><button class="btn sm" id="openEd">Gestalten</button></div>
     <div class="field"><label>PIN zum Öffnen</label><span class="row" style="gap:6px"><span class="small" id="pinState"></span><button class="btn sm" id="pinSet">Festlegen</button><button class="btn sm" id="pinOff" hidden>Entfernen</button></span></div>
     <div class="field"><label>Wetter für</label><span class="row" style="gap:6px"><span class="small" id="wxName">aus</span><button class="btn sm" id="wxSet">Ort wählen</button></span></div>
-    <div class="field" id="scrRow" hidden><label for="scrOn">Bildschirmzeit zeigen</label><input type="checkbox" id="scrOn"></div>
     <div class="field" id="photoRow" hidden><label for="photoOn">Fotos des Tages zeigen</label><input type="checkbox" id="photoOn"></div>
     <div class="field" id="stepsRow" hidden><label for="stepsOn">Schritte anzeigen (Health Connect)</label><input type="checkbox" id="stepsOn"></div>
     <div class="field" id="shotRow" hidden><label for="shotOn">Screenshots erlauben</label><input type="checkbox" id="shotOn"></div>
@@ -418,7 +417,6 @@ input[type=checkbox]{width:22px;height:22px;accent-color:#1d4450}
     <h2 id="dayT"></h2>
     <p class="dinfo" id="dayInfo"></p>
     <div id="dayWxBox" hidden><h3>Wetter</h3><p class="pplaces" id="dayWx"></p></div>
-    <div id="dayScrBox" hidden><h3>Bildschirmzeit</h3><p class="pplaces" id="dayScr"></p></div>
     <div id="dayPhotoBox" hidden><h3 id="dayPhotoH">Fotos</h3><div class="pstrip" id="dayPhotos"></div><p class="pplaces" id="dayPlaces"></p></div>
     <h3>Häkchen</h3>
     <div class="tgs" id="dayTags"></div>
@@ -801,7 +799,7 @@ function updateStoreNote() {
 /* ---------- Zustand ---------- */
 const saved = lsGet('settings'); if (saved) settings = {...settings, ...saved};
 const TAG_DEF = [{id: 'kaffee', i: '☕', n: 'Kaffee'}, {id: 'alk', i: '🍷', n: 'Alkohol'}, {id: 'draussen', i: '🌳', n: 'Draußen'}, {id: 'leute', i: '👥', n: 'Leute getroffen'}, {id: 'sport', i: '🏃', n: 'Sport'}, {id: 'ruhe', i: '🧘', n: 'Entspannung'}];
-function fixSettings() { const ar = settings.areas || {}; settings.areas = {f: {...(ar.f || {})}, k: {...(ar.k || {})}, b: {...(ar.b || {})}}; const l = settings.lists || {}; settings.lists = {f: [].concat(l.f || []), k: [].concat(l.k || []), b: [].concat(l.b || [])}; settings.cover = {title: 'Mein Tagebuch', color: '#b4473a', sub: '', ...(settings.cover || {})}; settings.cover.stickers = Array.isArray(settings.cover.stickers) ? settings.cover.stickers : []; settings.nbCover = {title: 'Mein Notizbuch', color: '#2f5d8a', sub: '', ...(settings.nbCover || {})}; settings.nbCover.stickers = Array.isArray(settings.nbCover.stickers) ? settings.nbCover.stickers : []; settings.drive = {on: false, last: '', files: [], folder: '', ...(settings.drive || {})}; if (!Array.isArray(settings.tags)) settings.tags = TAG_DEF.map(t => ({...t})); }
+function fixSettings() { const ar = settings.areas || {}; settings.areas = {f: {...(ar.f || {})}, k: {...(ar.k || {})}, b: {...(ar.b || {})}}; const l = settings.lists || {}; settings.lists = {f: [].concat(l.f || []), k: [].concat(l.k || []), b: [].concat(l.b || [])}; settings.cover = {title: 'Mein Tagebuch', color: '#b4473a', sub: '', ...(settings.cover || {})}; settings.cover.stickers = Array.isArray(settings.cover.stickers) ? settings.cover.stickers : []; settings.nbCover = {title: 'Mein Notizbuch', color: '#2f5d8a', sub: '', ...(settings.nbCover || {})}; settings.nbCover.stickers = Array.isArray(settings.nbCover.stickers) ? settings.nbCover.stickers : []; settings.drive = {on: false, last: '', files: [], folder: '', ...(settings.drive || {})}; delete settings.screen; if (!Array.isArray(settings.tags)) settings.tags = TAG_DEF.map(t => ({...t})); }
 fixSettings();
 let cur = todayKey();        // ein Tag auf der sichtbaren Seite / Doppelseite
 let spread = true, pageW = 400, pageH = 580, gutter = 40, u = .4;
@@ -1856,8 +1854,7 @@ function drawChart() {
     ['Serie bis heute', streak === 1 ? '1 Tag' : streak + ' Tage'],
     ...stepsStats(data, pts),
     ...tagStats(pts),
-    ...splitStat(pts, k => wxOn() && wxMap[k] ? wxMap[k].sun : null, 'Stimmung an sonnigen Tagen'),
-    ...splitStat(pts, k => scrOn() && scrMap[k] ? scrMap[k].ms : null, 'Stimmung bei viel Bildschirmzeit')
+    ...splitStat(pts, k => wxOn() && wxMap[k] ? wxMap[k].sun : null, 'Stimmung an sonnigen Tagen')
   ].map(([a, b]) => `<div class="stat"><b>${b}</b><span>${a}</span></div>`).join('');
 }
 /* Schritte im Zeitraum: Durchschnitt und ob die Stimmung an aktiven Tagen anders ist (obere vs. untere Hälfte der Tage) */
@@ -2204,7 +2201,7 @@ function dlineHtml(k) {
   if (stepsOn() && stepsMap[k]) out.push('<span class="st">👣 ' + fmtSteps(stepsMap[k]) + '</span>');
   const w = wxOn() && wxMap[k];
   if (w) out.push(wxIcon(w.c) + ' ' + Math.round(w.hi) + '°');
-  // Bildschirmzeit und Fotos stehen nur in der Tageskarte, nicht in der Zeile
+  // Fotos stehen nur in der Tageskarte, nicht in der Zeile
   const tg = dayTags(days[k] || {}).map(t => esc(t.i)).join(' ');
   if (tg) out.push(tg);
   return out.join(' · ');
@@ -2339,33 +2336,7 @@ $('#wxForm').onsubmit = async ev => {
 };
 $('#wxOff').onclick = () => { settings.wx = null; saveSettings(); wxMap = {}; lsSet('wx', wxMap); paintSteps(); $('#wxVeil').hidden = true; toast('Wetter ausgeschaltet'); };
 $('#wxClose').onclick = () => { $('#wxVeil').hidden = true; render(); };
-/* ---------- Bildschirmzeit (Android-Nutzungsdaten; Android hebt sie nur einige Tage auf, ältere Tage merkt sich die Seite) ---------- */
-let scrMap = lsGet('scr') || {};
-const scrOn = () => !!(window.RingbuchNative && window.__ringbuchCall && settings.screen);
-async function loadScr(from, to) {
-  if (!scrOn()) return;
-  try {
-    const m = await window.__ringbuchCall('screenDaily', {from, to});
-    Object.entries(m || {}).forEach(([k, v]) => { if (v && v.ms > 0) scrMap[k] = v; });
-    lsSet('scr', scrMap); paintSteps();
-  } catch (e) {}
-}
-async function scrCheck() {
-  const st = await window.__ringbuchCall('screenStatus', {}).catch(() => null);
-  if (st && st.granted) { if (scrWaiting) { scrWaiting = false; toast('Bildschirmzeit wird angezeigt.'); } loadScr(addDays(todayKey(), -9), todayKey()); }
-  else if (scrWaiting) { scrWaiting = false; settings.screen = false; saveSettings(); $('#scrOn').checked = false; toast('Ohne Nutzungszugriff geht es nicht.'); }
-}
-let scrWaiting = false;
-$('#scrOn').onchange = async () => {
-  if (!$('#scrOn').checked) { settings.screen = false; saveSettings(); paintSteps(); toast('Bildschirmzeit wird nicht mehr angezeigt.'); return; }
-  settings.screen = true; saveSettings();
-  const st = await window.__ringbuchCall('screenStatus', {}).catch(() => null);
-  if (st && st.granted) { scrWaiting = true; scrCheck(); return; }
-  scrWaiting = true;
-  toast('Erlaube bei „Ringbuch“ den Nutzungszugriff und komm dann zurück.');
-  setTimeout(() => window.__ringbuchCall('screenOpenSettings', {}).catch(() => {}), 900);
-};
-
+try { localStorage.removeItem('rb:scr'); } catch (e) {} // Bildschirmzeit gibt es nicht mehr
 /* Tageskarte */
 let dayK = null;
 function openDayCard(k) {
@@ -2378,9 +2349,6 @@ function openDayCard(k) {
   $('#dayWxBox').hidden = !w;
   if (w) $('#dayWx').textContent = `${wxIcon(w.c)} ${wxText(w.c)} · ${Math.round(w.lo)}° bis ${Math.round(w.hi)}°` + (w.p >= 0.2 ? ` · ${String(Math.round(w.p * 10) / 10).replace('.', ',')} mm Regen` : '')
     + ` · ${fmtDur(w.sun * 1000)} Sonne` + (w.sr ? ` · ☀ ${w.sr}–${w.ss}` : '');
-  const sc = scrOn() && scrMap[k];
-  $('#dayScrBox').hidden = !sc;
-  if (sc) $('#dayScr').textContent = `📱 ${fmtDur(sc.ms)} · ${sc.unlocks}× entsperrt` + (sc.top && sc.top.length ? ' · am meisten: ' + sc.top.map(a => `${a.n} (${fmtDur(a.ms)})`).join(', ') : '');
   drawDayPhotos(k);
 }
 function drawDayTags() {
@@ -2421,7 +2389,7 @@ $('#tagDone').onclick = () => {
   if (tagBack && dayK) openDayCard(dayK);
 };
 $('#tagOpen').onclick = () => { $('#setVeil').hidden = true; openTags(false); };
-window.Ringbuch.onResume = () => { if (stepsOn()) loadSteps(addDays(todayKey(), -3), todayKey()); loadPhotoCounts(addDays(todayKey(), -3), todayKey()); loadWx(addDays(todayKey(), -3), todayKey()); if (settings.screen) scrCheck(); };
+window.Ringbuch.onResume = () => { if (stepsOn()) loadSteps(addDays(todayKey(), -3), todayKey()); loadPhotoCounts(addDays(todayKey(), -3), todayKey()); loadWx(addDays(todayKey(), -3), todayKey()); };
 function syncSec() {
   $('#pinState').textContent = settings.pin ? 'aktiv' : 'aus';
   $('#pinSet').textContent = settings.pin ? 'Ändern' : 'Festlegen';
@@ -2432,7 +2400,6 @@ function syncSec() {
   $('#shotRow').hidden = !window.RingbuchNative; $('#shotOn').checked = settings.shots !== false;
   $('#stepsRow').hidden = !window.RingbuchNative; $('#stepsOn').checked = !!settings.steps;
   $('#photoRow').hidden = !window.RingbuchNative; $('#photoOn').checked = !!settings.photos;
-  $('#scrRow').hidden = !window.RingbuchNative; $('#scrOn').checked = !!settings.screen;
   $('#wxName').textContent = settings.wx ? settings.wx.name : 'aus';
   if (window.RingbuchNative && window.__ringbuchCall) window.__ringbuchCall('setLock', {enabled: !!settings.pin, secure: settings.shots === false}).catch(() => {});
 }
@@ -3362,6 +3329,6 @@ if (window.RingbuchNative && window.__ringbuchCall) {
     busy = false; btn.disabled = false;
   };
 }
-initCloud().then(syncSec).then(() => syncReminder(false)).then(() => { loadSteps(addDays(todayKey(), -60), todayKey()); loadPhotoCounts(addDays(todayKey(), -60), todayKey()); loadWx(addDays(todayKey(), -60), todayKey()); loadScr(addDays(todayKey(), -9), todayKey()); });
+initCloud().then(syncSec).then(() => syncReminder(false)).then(() => { loadSteps(addDays(todayKey(), -60), todayKey()); loadPhotoCounts(addDays(todayKey(), -60), todayKey()); loadWx(addDays(todayKey(), -60), todayKey()); });
 }
 </script>
