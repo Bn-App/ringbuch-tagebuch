@@ -20,6 +20,11 @@
 
     <queries>
         <package android:name="com.google.android.apps.healthdata" />
+        <!-- Namen bekannter Schritt-Quellen in Health Connect (Auswahl „Schritte von“) -->
+        <package android:name="com.xiaomi.wearable" />
+        <package android:name="com.mi.health" />
+        <package android:name="com.sec.android.app.shealth" />
+        <package android:name="com.google.android.apps.fitness" />
     </queries>
 
     <application

@@ -168,9 +168,11 @@ class NativeBridge(
                             scope.launch { resolve(id, true, runCatching { steps.status() }.getOrElse { st }.toString()) }
                         }
                     }
+                    "stepsSources" -> resolve(id, true, steps.sources().toString())
                     "stepsDaily" -> {
                         val a = JSONObject(argsJson)
-                        resolve(id, true, steps.daily(java.time.LocalDate.parse(a.getString("from")), java.time.LocalDate.parse(a.getString("to"))).toString())
+                        val src = a.optString("src", "").ifBlank { null }
+                        resolve(id, true, steps.daily(java.time.LocalDate.parse(a.getString("from")), java.time.LocalDate.parse(a.getString("to")), src).toString())
                     }
                     else -> resolve(id, false, JSONObject.quote("Unbekannte Methode: $method"))
                 }
