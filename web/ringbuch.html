@@ -376,6 +376,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:#1d4450}
     <div class="field"><label>Wetter für</label><span class="row" style="gap:6px"><span class="small" id="wxName">aus</span><button class="btn sm" id="wxSet">Ort wählen</button></span></div>
     <div class="field" id="photoRow" hidden><label for="photoOn">Fotos des Tages zeigen</label><input type="checkbox" id="photoOn"></div>
     <div class="field" id="stepsRow" hidden><label for="stepsOn">Schritte anzeigen (Health Connect)</label><input type="checkbox" id="stepsOn"></div>
+    <div class="field" id="stepsSrcRow" hidden><label for="stepsSrc">Schritte von</label><select id="stepsSrc" style="max-width:58%;height:36px;border-radius:10px;border:1px solid #d6cfbd;background:#fff;font:inherit;color:var(--ink);padding:0 8px"></select></div>
     <div class="field" id="shotRow" hidden><label for="shotOn">Screenshots erlauben</label><input type="checkbox" id="shotOn"></div>
     <div class="field" id="bioRow"><label>Fingerabdruck</label><span class="row" style="gap:6px"><span class="small" id="bioState"></span><button class="btn sm" id="bioSet">Einrichten</button></span></div>
     <div class="field"><label>Tages-Häkchen</label><button class="btn sm" id="tagOpen">Bearbeiten</button></div>
@@ -2217,11 +2218,37 @@ async function loadSteps(from, to) {
   if (!stepsOn()) return;
   if (from < addDays(to, -400)) from = addDays(to, -400); // Health Connect liefert nicht beliebig viele Tage auf einmal
   try {
-    const m = await window.__ringbuchCall('stepsDaily', {from, to});
+    await pickStepsSrc();
+    const m = await window.__ringbuchCall('stepsDaily', {from, to, src: settings.stepsSrc || ''});
     for (let k = from; k <= to; k = addDays(k, 1)) { if (m && m[k]) stepsMap[k] = m[k]; else delete stepsMap[k]; }
     lsSet('steps', stepsMap); paintSteps();
   } catch (e) {}
 }
+/* Quelle der Schritte: alle (Priorität in Health Connect) oder nur eine App, z. B. das Fitnessband */
+const SRC_NAMES = {'com.xiaomi.wearable': 'Mi Fitness', 'com.mi.health': 'Mi Fitness (Xiaomi)', 'com.sec.android.app.shealth': 'Samsung Health', 'com.google.android.apps.fitness': 'Google Fit'};
+const BAND_APPS = ['com.xiaomi.wearable', 'com.mi.health'];
+let stepsSrcs = null;
+async function stepsSources() {
+  if (!stepsSrcs) stepsSrcs = await window.__ringbuchCall('stepsSources', {}).catch(() => null);
+  return stepsSrcs || [];
+}
+async function pickStepsSrc() { // einmalig: liefert ein Fitnessband (Mi Fitness) Schritte, nimm nur diese
+  if (settings.stepsSrc !== undefined) return;
+  const list = await stepsSources(); if (!stepsSrcs) return;
+  const band = list.find(x => BAND_APPS.includes(x.pkg));
+  settings.stepsSrc = band ? band.pkg : ''; saveSettings();
+}
+async function syncStepsSrc() {
+  $('#stepsSrcRow').hidden = !stepsOn(); if (!stepsOn()) return;
+  const list = await stepsSources(), cur = settings.stepsSrc || '';
+  const opts = [['', 'Alle (Reihenfolge in Health Connect)']].concat(list.map(x => [x.pkg, SRC_NAMES[x.pkg] || x.name || x.pkg]));
+  if (cur && !opts.some(o => o[0] === cur)) opts.push([cur, SRC_NAMES[cur] || cur]);
+  $('#stepsSrc').innerHTML = opts.map(([v, n]) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(n)}</option>`).join('');
+}
+$('#stepsSrc').onchange = () => {
+  settings.stepsSrc = $('#stepsSrc').value; saveSettings(); stepsMap = {}; lsSet('steps', stepsMap);
+  toast('Schritte von ' + $('#stepsSrc').selectedOptions[0].textContent); loadSteps(addDays(todayKey(), -AREA_DAYS), todayKey());
+};
 async function stepsConnect() {
   const st = await window.__ringbuchCall('stepsConnect', {}).catch(() => null);
   if (st && st.granted) { settings.steps = true; saveSettings(); toast('Schritte werden angezeigt.'); await loadSteps(addDays(todayKey(), -AREA_DAYS), todayKey()); }
@@ -2230,11 +2257,11 @@ async function stepsConnect() {
     toast(!st ? 'Health Connect antwortet nicht.' : st.needsUpdate ? 'Health Connect muss erst aktualisiert werden. Danach noch einmal einschalten.'
       : !st.available ? 'Health Connect gibt es auf diesem Gerät nicht.' : 'Ohne Erlaubnis für Schritte geht es nicht. Erlaube sie in Health Connect.');
   }
-  $('#stepsOn').checked = !!settings.steps; paintSteps();
+  $('#stepsOn').checked = !!settings.steps; paintSteps(); syncStepsSrc();
 }
 $('#stepsOn').onchange = () => {
   if ($('#stepsOn').checked) stepsConnect();
-  else { settings.steps = false; saveSettings(); paintSteps(); toast('Schritte werden nicht mehr angezeigt.'); }
+  else { settings.steps = false; saveSettings(); paintSteps(); syncStepsSrc(); toast('Schritte werden nicht mehr angezeigt.'); }
 };
 window.Ringbuch = window.Ringbuch || {};
 /* ---------- Fotos des Tages (nur in der Android-App, Bilder kommen über /_photo/<id>/t bzw. /f) ---------- */
@@ -2401,7 +2428,7 @@ function syncSec() {
   $('#bioSet').textContent = settings.bio ? 'Neu einrichten' : 'Einrichten';
   // Android-App: Sichtschutz (FLAG_SECURE) und Sperre nach 60 s Hintergrund nur mit aktiver PIN
   $('#shotRow').hidden = !window.RingbuchNative; $('#shotOn').checked = settings.shots !== false;
-  $('#stepsRow').hidden = !window.RingbuchNative; $('#stepsOn').checked = !!settings.steps;
+  $('#stepsRow').hidden = !window.RingbuchNative; $('#stepsOn').checked = !!settings.steps; syncStepsSrc();
   $('#photoRow').hidden = !window.RingbuchNative; $('#photoOn').checked = !!settings.photos;
   $('#wxName').textContent = settings.wx ? settings.wx.name : 'aus';
   if (window.RingbuchNative && window.__ringbuchCall) window.__ringbuchCall('setLock', {enabled: !!settings.pin, secure: settings.shots === false}).catch(() => {});

@@ -5,7 +5,12 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.StepsRecord
+import androidx.health.connect.client.records.metadata.DataOrigin
 import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
+import androidx.health.connect.client.request.ReadRecordsRequest
+import org.json.JSONArray
+import java.time.Duration
+import java.time.Instant
 import androidx.health.connect.client.time.TimeRangeFilter
 import org.json.JSONObject
 import java.time.LocalDate
@@ -45,8 +50,29 @@ class StepsReader(private val ctx: Context) {
         return o
     }
 
-    /** {"JJJJ-MM-TT": Schritte} für alle Tage von [from] bis [to] (jeweils einschließlich), Tage ohne Daten fehlen. */
-    suspend fun daily(from: LocalDate, to: LocalDate): JSONObject {
+    /** Apps, die in den letzten 30 Tagen Schritte an Health Connect geliefert haben: [{pkg, name}]. */
+    suspend fun sources(): JSONArray {
+        val end = Instant.now()
+        val res = client.readRecords(
+            ReadRecordsRequest(StepsRecord::class, TimeRangeFilter.between(end.minus(Duration.ofDays(30)), end), emptySet(), false, 1000, null),
+        )
+        val out = JSONArray()
+        res.records.map { it.metadata.dataOrigin.packageName }.distinct().forEach { pkg ->
+            val name = runCatching {
+                val pm = ctx.packageManager
+                @Suppress("DEPRECATION") val info = pm.getApplicationInfo(pkg, 0)
+                pm.getApplicationLabel(info).toString()
+            }.getOrDefault("")
+            out.put(JSONObject().put("pkg", pkg).put("name", name))
+        }
+        return out
+    }
+
+    /**
+     * {"JJJJ-MM-TT": Schritte} für alle Tage von [from] bis [to] (jeweils einschließlich), Tage ohne Daten fehlen.
+     * [source] = Paketname einer App (z. B. nur das Fitnessband); null = alle Quellen nach der Priorität in Health Connect.
+     */
+    suspend fun daily(from: LocalDate, to: LocalDate, source: String? = null): JSONObject {
         val out = JSONObject()
         if (to.isBefore(from)) return out
         val res = client.aggregateGroupByPeriod(
@@ -54,6 +80,7 @@ class StepsReader(private val ctx: Context) {
                 metrics = setOf(StepsRecord.COUNT_TOTAL),
                 timeRangeFilter = TimeRangeFilter.between(from.atStartOfDay(), to.plusDays(1).atStartOfDay()),
                 timeRangeSlicer = Period.ofDays(1),
+                dataOriginFilter = source?.let { setOf(DataOrigin(it)) } ?: emptySet(),
             ),
         )
         res.forEach { r ->
