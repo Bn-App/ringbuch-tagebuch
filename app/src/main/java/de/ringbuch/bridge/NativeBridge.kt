@@ -8,6 +8,7 @@ import de.ringbuch.drive.DriveAuth
 import de.ringbuch.drive.DriveBackup
 import de.ringbuch.drive.DriveBackupWorker
 import de.ringbuch.health.StepsReader
+import de.ringbuch.photos.DayPhotos
 import de.ringbuch.store.LocalStore
 import de.ringbuch.update.AppUpdater
 import de.ringbuch.update.UpdateInfo
@@ -42,6 +43,10 @@ class NativeBridge(
         fun setReminder(enabled: Boolean, hour: Int, minute: Int, ask: Boolean, onResult: (Boolean) -> Unit)
         /** Health-Connect-Berechtigungen erfragen; [onResult] nach dem Dialog. */
         fun requestHealth(permissions: Set<String>, onResult: () -> Unit)
+        /** Galerie-Berechtigungen erfragen; [onResult] nach dem Dialog. */
+        fun requestPhotos(onResult: () -> Unit)
+        /** "full" | "partial" | "none" */
+        fun photoAccess(): String
     }
 
     private val steps = StepsReader(appContext)
@@ -66,6 +71,7 @@ class NativeBridge(
         }
         if (method.startsWith("drive")) { driveCall(id, method); return }
         if (method.startsWith("steps")) { stepsCall(id, method, argsJson); return }
+        if (method.startsWith("photos")) { photosCall(id, method, argsJson); return }
         if (method == "ytTitle") { // Titel für YouTube-Karten (Netzwerk, getrennt von den Speicherzugriffen)
             scope.launch {
                 val title = runCatching { YoutubeTitle.fetch(JSONObject(argsJson).getString("url")) }.getOrNull()
@@ -172,6 +178,37 @@ class NativeBridge(
                 resolve(id, false, JSONObject.quote(e.message ?: e.javaClass.simpleName))
             }
         }
+    }
+
+    private val photos = DayPhotos(appContext)
+
+    /** Fotos des Tages: photosStatus, photosConnect, photosCounts {from,to}, photosDay {day}, photosPlaces {day}. */
+    private fun photosCall(id: String, method: String, argsJson: String) {
+        fun status() = JSONObject().put("access", host.photoAccess()).toString()
+        scope.launch {
+            try {
+                val a = JSONObject(argsJson)
+                fun date(k: String) = java.time.LocalDate.parse(a.getString(k))
+                when (method) {
+                    "photosStatus" -> resolve(id, true, status())
+                    "photosConnect" -> host.requestPhotos { resolve(id, true, status()) }
+                    "photosCounts" -> resolve(id, true, if (host.photoAccess() == "none") "{}" else photos.counts(date("from"), date("to")).toString())
+                    "photosDay" -> resolve(id, true, if (host.photoAccess() == "none") "[]" else photos.list(date("day")).toString())
+                    "photosPlaces" -> resolve(id, true, if (host.photoAccess() == "none") "[]" else photos.places(date("day")).toString())
+                    else -> resolve(id, false, JSONObject.quote("Unbekannte Methode: $method"))
+                }
+            } catch (e: Exception) {
+                resolve(id, false, JSONObject.quote(e.message ?: e.javaClass.simpleName))
+            }
+        }
+    }
+
+    /** Bild für /_photo/<id>/t (Vorschau) oder /_photo/<id>/f (groß); null ohne Berechtigung. */
+    fun photoBytes(path: String): ByteArray? {
+        if (host.photoAccess() == "none") return null
+        val parts = path.trim('/').split('/')
+        val pid = parts.getOrNull(0)?.toLongOrNull() ?: return null
+        return if (parts.getOrNull(1) == "f") photos.full(pid) else photos.thumb(pid)
     }
 
     /** Health Connect muss erst aktualisiert werden: Play Store öffnen. */
