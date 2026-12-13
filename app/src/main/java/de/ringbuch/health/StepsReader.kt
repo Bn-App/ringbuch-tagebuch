@@ -50,20 +50,37 @@ class StepsReader(private val ctx: Context) {
         return o
     }
 
-    /** Apps, die in den letzten 30 Tagen Schritte an Health Connect geliefert haben: [{pkg, name}]. */
+    /**
+     * Apps, die in den letzten 30 Tagen Schritte an Health Connect geliefert haben, mit Kontrollwerten:
+     * [{pkg, name, today (Schritte seit Mitternacht, nur diese App), last (Ende des letzten Eintrags, ms), n (Einträge)}].
+     */
     suspend fun sources(): JSONArray {
         val end = Instant.now()
-        val res = client.readRecords(
-            ReadRecordsRequest(StepsRecord::class, TimeRangeFilter.between(end.minus(Duration.ofDays(30)), end), emptySet(), false, 1000, null),
-        )
+        val midnight = LocalDate.now().atStartOfDay(java.time.ZoneId.systemDefault()).toInstant()
+        data class Src(var today: Long = 0, var last: Long = 0, var n: Int = 0)
+        val per = LinkedHashMap<String, Src>()
+        var token: String? = null
+        var pages = 0
+        do { // alle Seiten lesen: das Handy schreibt viele kleine Einträge, ältere Quellen stünden sonst nicht drin
+            val res = client.readRecords(
+                ReadRecordsRequest(StepsRecord::class, TimeRangeFilter.between(end.minus(Duration.ofDays(30)), end), emptySet(), false, 1000, token),
+            )
+            res.records.forEach { r ->
+                val s = per.getOrPut(r.metadata.dataOrigin.packageName) { Src() }
+                s.n++
+                s.last = maxOf(s.last, r.endTime.toEpochMilli())
+                if (!r.startTime.isBefore(midnight)) s.today += r.count
+            }
+            token = res.pageToken
+        } while (token != null && ++pages < 30)
         val out = JSONArray()
-        res.records.map { it.metadata.dataOrigin.packageName }.distinct().forEach { pkg ->
+        per.forEach { (pkg, s) ->
             val name = runCatching {
                 val pm = ctx.packageManager
                 @Suppress("DEPRECATION") val info = pm.getApplicationInfo(pkg, 0)
                 pm.getApplicationLabel(info).toString()
             }.getOrDefault("")
-            out.put(JSONObject().put("pkg", pkg).put("name", name))
+            out.put(JSONObject().put("pkg", pkg).put("name", name).put("today", s.today).put("last", s.last).put("n", s.n))
         }
         return out
     }

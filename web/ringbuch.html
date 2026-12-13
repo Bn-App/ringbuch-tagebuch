@@ -377,6 +377,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:#1d4450}
     <div class="field" id="photoRow" hidden><label for="photoOn">Fotos des Tages zeigen</label><input type="checkbox" id="photoOn"></div>
     <div class="field" id="stepsRow" hidden><label for="stepsOn">Schritte anzeigen (Health Connect)</label><input type="checkbox" id="stepsOn"></div>
     <div class="field" id="stepsSrcRow" hidden><label for="stepsSrc">Schritte von</label><select id="stepsSrc" style="max-width:58%;height:36px;border-radius:10px;border:1px solid #d6cfbd;background:#fff;font:inherit;color:var(--ink);padding:0 8px"></select></div>
+    <p class="note" id="stepsSrcInfo" style="white-space:pre-line;margin-top:0" hidden></p>
     <div class="field" id="shotRow" hidden><label for="shotOn">Screenshots erlauben</label><input type="checkbox" id="shotOn"></div>
     <div class="field" id="bioRow"><label>Fingerabdruck</label><span class="row" style="gap:6px"><span class="small" id="bioState"></span><button class="btn sm" id="bioSet">Einrichten</button></span></div>
     <div class="field"><label>Tages-Häkchen</label><button class="btn sm" id="tagOpen">Bearbeiten</button></div>
@@ -2225,7 +2226,7 @@ async function loadSteps(from, to) {
   } catch (e) {}
 }
 /* Quelle der Schritte: alle (Priorität in Health Connect) oder nur eine App, z. B. das Fitnessband */
-const SRC_NAMES = {'com.xiaomi.wearable': 'Mi Fitness', 'com.mi.health': 'Mi Fitness (Xiaomi)', 'com.sec.android.app.shealth': 'Samsung Health', 'com.google.android.apps.fitness': 'Google Fit'};
+const SRC_NAMES = {'com.xiaomi.wearable': 'Mi Fitness', 'com.mi.health': 'Mi Fitness (Xiaomi)', 'com.sec.android.app.shealth': 'Samsung Health', 'com.google.android.apps.fitness': 'Google Fit', android: 'Handy (Android)'};
 const BAND_APPS = ['com.xiaomi.wearable', 'com.mi.health'];
 let stepsSrcs = null;
 async function stepsSources() {
@@ -2239,11 +2240,18 @@ async function pickStepsSrc() { // einmalig: liefert ein Fitnessband (Mi Fitness
   settings.stepsSrc = band ? band.pkg : ''; saveSettings();
 }
 async function syncStepsSrc() {
-  $('#stepsSrcRow').hidden = !stepsOn(); if (!stepsOn()) return;
+  $('#stepsSrcRow').hidden = !stepsOn(); $('#stepsSrcInfo').hidden = true; if (!stepsOn()) return;
+  stepsSrcs = null; // in den Einstellungen immer frisch
   const list = await stepsSources(), cur = settings.stepsSrc || '';
   const opts = [['', 'Alle (Reihenfolge in Health Connect)']].concat(list.map(x => [x.pkg, SRC_NAMES[x.pkg] || x.name || x.pkg]));
   if (cur && !opts.some(o => o[0] === cur)) opts.push([cur, SRC_NAMES[cur] || cur]);
   $('#stepsSrc').innerHTML = opts.map(([v, n]) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(n)}</option>`).join('');
+  // Kontrolle: was jede Quelle tatsächlich an Health Connect geliefert hat
+  const when = t => { if (!t) return 'nie'; const d = new Date(t), k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    return (k === todayKey() ? 'heute' : k === addDays(todayKey(), -1) ? 'gestern' : d.getDate() + '.' + (d.getMonth() + 1) + '.') + ' ' + d.toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit'}); };
+  $('#stepsSrcInfo').textContent = !stepsSrcs ? 'Health Connect antwortet nicht.' : !list.length ? 'In den letzten 30 Tagen hat keine App Schritte an Health Connect geliefert.'
+    : list.map(x => `${SRC_NAMES[x.pkg] || x.name || x.pkg}: heute ${fmtSteps(x.today || 0)} Schritte, zuletzt ${when(x.last)}`).join('\n');
+  $('#stepsSrcInfo').hidden = false;
 }
 $('#stepsSrc').onchange = () => {
   settings.stepsSrc = $('#stepsSrc').value; saveSettings(); stepsMap = {}; lsSet('steps', stepsMap);
