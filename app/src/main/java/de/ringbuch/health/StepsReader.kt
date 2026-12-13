@@ -1,0 +1,65 @@
+package de.ringbuch.health
+
+import android.content.Context
+import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.HealthConnectFeatures
+import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.records.StepsRecord
+import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
+import androidx.health.connect.client.time.TimeRangeFilter
+import org.json.JSONObject
+import java.time.LocalDate
+import java.time.Period
+
+/**
+ * Schritte pro Tag aus Health Connect (Samsung Health teilt seine Schritte dorthin). Nur lesen, alles bleibt auf dem Gerät.
+ * Health Connect fasst die Quellen selbst zusammen, doppelt gezählte Schritte (Uhr + Handy) gibt es dabei nicht.
+ */
+class StepsReader(private val ctx: Context) {
+    private val stepsPerm = HealthPermission.getReadPermission(StepsRecord::class)
+    private val client by lazy { HealthConnectClient.getOrCreate(ctx) }
+
+    fun sdkStatus(): Int = HealthConnectClient.getSdkStatus(ctx)
+
+    /** Zu erfragende Berechtigungen: Schritte und, falls das Gerät es kann, auch Tage vor der Freigabe. */
+    fun permissions(): Set<String> {
+        val s = mutableSetOf(stepsPerm)
+        if (historyAvailable()) s += HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY
+        return s
+    }
+
+    private fun historyAvailable(): Boolean = runCatching {
+        client.features.getFeatureStatus(HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_HISTORY) ==
+            HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
+    }.getOrDefault(false)
+
+    suspend fun status(): JSONObject {
+        val s = sdkStatus()
+        val o = JSONObject()
+            .put("available", s == HealthConnectClient.SDK_AVAILABLE)
+            .put("needsUpdate", s == HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED)
+        if (s == HealthConnectClient.SDK_AVAILABLE) {
+            val granted = runCatching { client.permissionController.getGrantedPermissions() }.getOrDefault(emptySet())
+            o.put("granted", stepsPerm in granted)
+        } else o.put("granted", false)
+        return o
+    }
+
+    /** {"JJJJ-MM-TT": Schritte} für alle Tage von [from] bis [to] (jeweils einschließlich), Tage ohne Daten fehlen. */
+    suspend fun daily(from: LocalDate, to: LocalDate): JSONObject {
+        val out = JSONObject()
+        if (to.isBefore(from)) return out
+        val res = client.aggregateGroupByPeriod(
+            AggregateGroupByPeriodRequest(
+                metrics = setOf(StepsRecord.COUNT_TOTAL),
+                timeRangeFilter = TimeRangeFilter.between(from.atStartOfDay(), to.plusDays(1).atStartOfDay()),
+                timeRangeSlicer = Period.ofDays(1),
+            ),
+        )
+        res.forEach { r ->
+            val c = r.result[StepsRecord.COUNT_TOTAL]
+            if (c != null && c > 0) out.put(r.startTime.toLocalDate().toString(), c)
+        }
+        return out
+    }
+}

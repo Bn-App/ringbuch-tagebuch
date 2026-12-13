@@ -7,6 +7,7 @@ import de.ringbuch.BuildConfig
 import de.ringbuch.drive.DriveAuth
 import de.ringbuch.drive.DriveBackup
 import de.ringbuch.drive.DriveBackupWorker
+import de.ringbuch.health.StepsReader
 import de.ringbuch.store.LocalStore
 import de.ringbuch.update.AppUpdater
 import de.ringbuch.update.UpdateInfo
@@ -39,7 +40,11 @@ class NativeBridge(
         /** Google-Freigabe für Drive (zeigt bei Bedarf die Kontoauswahl); null = abgebrochen/fehlgeschlagen. */
         fun driveAuthorize(onResult: (String?) -> Unit)
         fun setReminder(enabled: Boolean, hour: Int, minute: Int, ask: Boolean, onResult: (Boolean) -> Unit)
+        /** Health-Connect-Berechtigungen erfragen; [onResult] nach dem Dialog. */
+        fun requestHealth(permissions: Set<String>, onResult: () -> Unit)
     }
+
+    private val steps = StepsReader(appContext)
 
     // Ein einzelner Thread hält die Schreibreihenfolge ein.
     private val io = Executors.newSingleThreadExecutor()
@@ -60,6 +65,7 @@ class NativeBridge(
             return
         }
         if (method.startsWith("drive")) { driveCall(id, method); return }
+        if (method.startsWith("steps")) { stepsCall(id, method, argsJson); return }
         if (method == "ytTitle") { // Titel für YouTube-Karten (Netzwerk, getrennt von den Speicherzugriffen)
             scope.launch {
                 val title = runCatching { YoutubeTitle.fetch(JSONObject(argsJson).getString("url")) }.getOrNull()
@@ -137,6 +143,42 @@ class NativeBridge(
                 } catch (e: Exception) { fail(e) }
             }
             else -> resolve(id, false, JSONObject.quote("Unbekannte Methode: $method"))
+        }
+    }
+
+    /** Schritte aus Health Connect: stepsStatus, stepsConnect (Berechtigung erfragen), stepsDaily {from, to}. */
+    private fun stepsCall(id: String, method: String, argsJson: String) {
+        scope.launch {
+            try {
+                when (method) {
+                    "stepsStatus" -> resolve(id, true, steps.status().toString())
+                    "stepsConnect" -> {
+                        val st = steps.status()
+                        if (!st.getBoolean("available")) {
+                            if (st.getBoolean("needsUpdate")) openHealthConnectStore()
+                            resolve(id, true, st.toString()); return@launch
+                        }
+                        host.requestHealth(steps.permissions()) {
+                            scope.launch { resolve(id, true, runCatching { steps.status() }.getOrElse { st }.toString()) }
+                        }
+                    }
+                    "stepsDaily" -> {
+                        val a = JSONObject(argsJson)
+                        resolve(id, true, steps.daily(java.time.LocalDate.parse(a.getString("from")), java.time.LocalDate.parse(a.getString("to"))).toString())
+                    }
+                    else -> resolve(id, false, JSONObject.quote("Unbekannte Methode: $method"))
+                }
+            } catch (e: Exception) {
+                resolve(id, false, JSONObject.quote(e.message ?: e.javaClass.simpleName))
+            }
+        }
+    }
+
+    /** Health Connect muss erst aktualisiert werden: Play Store öffnen. */
+    private fun openHealthConnectStore() {
+        val uri = android.net.Uri.parse("market://details?id=com.google.android.apps.healthdata&url=healthconnect%3A%2F%2Fonboarding")
+        runCatching {
+            appContext.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri).setPackage("com.android.vending").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
         }
     }
 
