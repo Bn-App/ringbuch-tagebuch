@@ -76,7 +76,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .stat b{display:block;font:700 30px/1.05 Caveat,cursive;color:var(--ink)}
 .stat span{font-size:13px;color:var(--soft)}
 .words{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 2px}
-.words>.wbox{flex:1 1 calc((42em - 100%) * 999);min-width:0} /* alle drei nebeneinander oder alle untereinander, nie 2+1 */
+.words>.wbox{flex:1 1 calc((56em - 100%) * 999);min-width:0} /* alle vier nebeneinander oder alle untereinander, nie 2+2 mit Lücke */
 .needbox{margin-top:14px}
 .nview{display:flex;width:max-content;margin:4px auto 2px}
 .needbox svg{width:100%;max-width:440px;display:block;margin:0 auto}
@@ -531,7 +531,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:#1d4450}
 {
 const TOP = 150, LS = 50;
 const PHu = () => pageH / u;
-const reflTop = () => TOP + Math.floor((PHu() - 400 - TOP) / LS) * LS;
+const reflTop = () => TOP + Math.floor((PHu() - 500 - TOP) / LS) * LS; // Platz für Überschrift und vier Sätze
 const COLORS = ['#23324a', '#2a6fdb', '#d0453b', '#2f8a55', '#e08a1e', '#8a4fc8', '#f2c230'];
 const PEN_W = [3, 6, 11], MARK_W = [20, 32, 48], TEXT_S = [34, 44, 62];
 const MOODS = [
@@ -565,10 +565,10 @@ function lockToast(k) { toast(lockOf(k) === 'future' ? 'Diese Seite ist noch nic
 /* ---------- Bedürfnis-Netz: Begriffe der Rückblick-Sätze den sechs Bereichen zuordnen ---------- */
 const AREAS = [{k: 'gb', n: 'Grundbedürfnisse'}, {k: 'sinn', n: 'Sinnhaftigkeit'}, {k: 'auto', n: 'Autonomie'}, {k: 'komp', n: 'Kompetenz'}, {k: 'bind', n: 'Bindung'}, {k: 'lf', n: 'Lebensfreude'}]; // im Uhrzeigersinn ab oben
 const AREA_WORDS = { // 'f+'/'f-' = Gefühle, die den Bereich nähren bzw. belasten; k = was gutgetan hat; b = Belastungen
-  gb: {'f+': ['entspannt', 'ruhig', 'ausgeruht', 'erholt', 'fit'], 'f-': ['müde', 'gestresst', 'gereizt', 'erschöpft', 'krank', 'angespannt', 'unruhig'],
+  gb: {'f+': ['entspannt', 'ruhig', 'ausgeruht', 'erholt', 'fit', 'gelassen', 'zufrieden'], 'f-': ['müde', 'gestresst', 'gereizt', 'erschöpft', 'krank', 'angespannt', 'unruhig'],
     k: ['Bewegung', 'die Natur', 'Ruhe für mich', 'gutes Essen', 'guter Schlaf', 'Sport', 'ein Spaziergang', 'ein Mittagsschlaf', 'Feierabend', 'ein Bad', 'Zärtlichkeit', 'Zeit für mich'],
     b: ['zu wenig Schlaf', 'meine Gesundheit', 'Schmerzen', 'keine Pause', 'ungesundes Essen', 'eine unruhige Nacht', 'keine Zeit für mich']},
-  sinn: {'f+': ['dankbar', 'motiviert', 'erfüllt', 'inspiriert', 'hoffnungsvoll'], 'f-': ['gelangweilt', 'leer', 'sinnlos', 'orientierungslos'],
+  sinn: {'f+': ['dankbar', 'motiviert', 'erfüllt', 'inspiriert', 'hoffnungsvoll', 'zuversichtlich'], 'f-': ['gelangweilt', 'leer', 'sinnlos', 'orientierungslos'],
     k: ['meine Arbeit', 'jemandem geholfen', 'etwas Sinnvolles getan', 'nach meinen Werten gelebt', 'Glaube oder Meditation', 'ein Ehrenamt'],
     b: ['sinnlose Aufgaben', 'gegen meine Werte gehandelt', 'die Nachrichten']},
   auto: {'f+': ['frei', 'selbstbestimmt', 'unabhängig', 'mutig'], 'f-': ['gestresst', 'gereizt', 'ängstlich', 'fremdbestimmt', 'eingeengt', 'ohnmächtig', 'wütend'],
@@ -580,7 +580,7 @@ const AREA_WORDS = { // 'f+'/'f-' = Gefühle, die den Bereich nähren bzw. belas
   bind: {'f+': ['verliebt', 'geliebt', 'verbunden', 'geborgen', 'gesehen'], 'f-': ['einsam', 'verletzt', 'abgelehnt', 'unverstanden', 'eifersüchtig'],
     k: ['meine Familie', 'meine Freunde', 'mein Partner', 'ein gutes Gespräch', 'mein Haustier', 'Zärtlichkeit', 'eine Umarmung', 'meine Kinder', 'ein Treffen mit Freunden', 'ein Anruf', 'Unterstützung'],
     b: ['ein Streit', 'Einsamkeit', 'Sorgen um jemanden', 'ein Missverständnis', 'Ärger mit jemandem', 'ein Abschied oder Verlust']},
-  lf: {'f+': ['froh', 'verliebt', 'neugierig', 'fröhlich', 'glücklich', 'begeistert', 'verspielt', 'lebendig'], 'f-': ['traurig', 'gelangweilt', 'lustlos', 'niedergeschlagen', 'freudlos'],
+  lf: {'f+': ['froh', 'verliebt', 'neugierig', 'fröhlich', 'glücklich', 'begeistert', 'verspielt', 'lebendig', 'beschwingt', 'zufrieden'], 'f-': ['traurig', 'gelangweilt', 'lustlos', 'niedergeschlagen', 'freudlos'],
     k: ['die Natur', 'Musik', 'ein Hobby', 'mein Haustier', 'ein Ausflug', 'Lachen', 'kreativ sein', 'Tanzen', 'ein gutes Buch', 'ein Film oder eine Serie', 'die Sonne', 'etwas Neues ausprobiert', 'Spielen'],
     b: ['das Wetter', 'Langeweile', 'nur Pflichten', 'kein Spaß']}
 };
@@ -596,20 +596,23 @@ Object.entries(AREA_WORDS).forEach(([a, g]) => Object.entries(g).forEach(([q, ws
 }));
 Object.entries(AREA_NONE).forEach(([q, ws]) => ws.forEach(w => { AREA_DEF[q][w.toLowerCase()] = {a: [], s: 1}; }));
 function areaOf(q, w) { // {a: [Bereiche], s: +1 nährt / -1 belastet} oder null = noch nicht zugeordnet
+  if (!AREA_DEF[q]) return {a: [], s: 1}; // „Toll fand ich heute“ gehört zu keinem Bedürfnis
   const own = settings.areas && settings.areas[q] && settings.areas[q][w];
   const e = own || AREA_DEF[q][String(w).toLowerCase()];
   if (!e) return null;
   return {a: e.a || [], s: q === 'k' ? 1 : q === 'b' ? -1 : (e.s < 0 ? -1 : 1)};
 }
-const REFL = [
+const REFL = [ // Reihenfolge endet bewusst positiv
   {k: 'f', a: 'Heute habe ich mich', b: 'gefühlt.', q: 'Wie hast du dich heute gefühlt?',
-   o: ['froh', 'entspannt', 'dankbar', 'stolz', 'motiviert', 'verliebt', 'ruhig', 'neugierig', 'müde', 'gestresst', 'traurig', 'ängstlich', 'gereizt', 'einsam', 'überfordert', 'gelangweilt', 'nachdenklich', 'unsicher']},
+   o: ['froh', 'zufrieden', 'entspannt', 'gelassen', 'dankbar', 'stolz', 'motiviert', 'zuversichtlich', 'beschwingt', 'verbunden', 'verliebt', 'ruhig', 'neugierig', 'müde', 'gestresst', 'traurig', 'ängstlich', 'gereizt', 'einsam', 'überfordert', 'gelangweilt', 'nachdenklich', 'unsicher']},
+  {k: 'b', a: 'Schwer war heute', b: '.', q: 'Was war heute schwer?',
+   o: ['nichts Besonderes', 'die Arbeit', 'Zeitdruck', 'zu viele Termine', 'ein Streit', 'zu wenig Schlaf', 'Geldsorgen', 'meine Gesundheit', 'Einsamkeit', 'Schule oder Uni', 'die Nachrichten', 'das Wetter']},
   {k: 'k', a: 'Gutgetan hat mir heute', b: '.', q: 'Was hat dir heute gutgetan?',
    o: ['meine Familie', 'meine Freunde', 'mein Partner', 'ein gutes Gespräch', 'Bewegung', 'die Natur', 'Musik', 'Ruhe für mich', 'gutes Essen', 'guter Schlaf', 'ein Erfolg', 'meine Arbeit', 'ein Hobby', 'mein Haustier', 'nichts Besonderes']},
-  {k: 'b', a: 'Belastet hat mich heute', b: '.', q: 'Was hat dich heute belastet?',
-   o: ['nichts Besonderes', 'die Arbeit', 'Zeitdruck', 'zu viele Termine', 'ein Streit', 'zu wenig Schlaf', 'Geldsorgen', 'meine Gesundheit', 'Einsamkeit', 'Schule oder Uni', 'die Nachrichten', 'das Wetter']}
+  {k: 't', a: 'Toll fand ich heute', b: '.', q: 'Was fandest du heute toll? Auch bei anderen oder um dich herum.',
+   o: ['einen Sonnenuntergang', 'Kinder beim Spielen', 'die Hilfsbereitschaft von jemandem', 'ein freundliches Wort', 'ein Lächeln', 'eine gute Nachricht', 'Tiere', 'die Natur', 'gutes Wetter', 'Humor', 'gute Zusammenarbeit', 'den Erfolg von jemandem', 'Musik', 'einen schönen Ort', 'eine nette Geste', 'gutes Essen']}
 ];
-REFL.forEach(q => AREA_ORDER[q.k].forEach(w => { if (!q.o.some(o => o.toLowerCase() === w.toLowerCase())) q.o.push(w); })); // mehr Vorschläge, alle einem Bereich zugeordnet
+REFL.forEach(q => (AREA_ORDER[q.k] || []).forEach(w => { if (!q.o.some(o => o.toLowerCase() === w.toLowerCase())) q.o.push(w); })); // mehr Vorschläge, alle einem Bereich zugeordnet
 const joinDe = a => a.length < 2 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' und ' + a[a.length - 1];
 const WD = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
 const MO = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
@@ -652,7 +655,7 @@ function faceSvg(m) {
 
 /* ---------- Speicher ---------- */
 const days = {};            // key -> {mood, texts, strokes, updated}
-let settings = {paper: 'liniert', remindOn: true, remind: '20:00', lists: {f: [], k: [], b: []}, cover: {title: 'Mein Tagebuch', color: '#b4473a', sub: '', stickers: []}, drive: {on: false, last: '', files: [], folder: ''}, pin: null, bio: null};
+let settings = {paper: 'liniert', remindOn: true, remind: '20:00', lists: {f: [], k: [], b: [], t: []}, cover: {title: 'Mein Tagebuch', color: '#b4473a', sub: '', stickers: []}, drive: {on: false, last: '', files: [], folder: ''}, pin: null, bio: null};
 let cloud = null;            // {days: CollectionRef, settings: DocRef}
 const lsGet = k => { try { return JSON.parse(localStorage.getItem('rb:' + k)); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem('rb:' + k, JSON.stringify(v)); } catch (e) {} };
@@ -662,7 +665,7 @@ const K_OLD = 'sonst nichts', K_NEW = 'nichts Besonderes';
 const renameK = a => [...new Set(a.map(w => w.toLowerCase() === K_OLD ? K_NEW : w))];
 function decode(o) {
   if (!o) return null;
-  return {stk: Array.isArray(o.stk) ? o.stk.map(x => ({...x})) : [], tg: Array.isArray(o.tg) ? o.tg.filter(x => typeof x === 'string') : [], mood: o.mood || null, updated: o.updated || 0, refl: o.refl && typeof o.refl === 'object' ? {f: [].concat(o.refl.f || []), k: renameK([].concat(o.refl.k || [])), b: [].concat(o.refl.b || [])} : {}, texts: Array.isArray(o.texts) ? o.texts.map(t => ({...t})) : [],
+  return {stk: Array.isArray(o.stk) ? o.stk.map(x => ({...x})) : [], tg: Array.isArray(o.tg) ? o.tg.filter(x => typeof x === 'string') : [], mood: o.mood || null, updated: o.updated || 0, refl: o.refl && typeof o.refl === 'object' ? {f: [].concat(o.refl.f || []), k: renameK([].concat(o.refl.k || [])), b: [].concat(o.refl.b || []), t: [].concat(o.refl.t || [])} : {}, texts: Array.isArray(o.texts) ? o.texts.map(t => ({...t})) : [],
     strokes: Array.isArray(o.strokes) ? o.strokes.map(s => ({t: s.t, c: s.c, w: s.w, pts: String(s.p || '').split(',').filter(Boolean).map(Number), ...(s.wd ? {wd: s.wd} : {})})) : []};
 }
 function encode(d) {
@@ -804,7 +807,7 @@ function updateStoreNote() {
 /* ---------- Zustand ---------- */
 const saved = lsGet('settings'); if (saved) settings = {...settings, ...saved};
 const TAG_DEF = [{id: 'kaffee', i: '☕', n: 'Kaffee'}, {id: 'alk', i: '🍷', n: 'Alkohol'}, {id: 'draussen', i: '🌳', n: 'Draußen'}, {id: 'leute', i: '👥', n: 'Leute getroffen'}, {id: 'sport', i: '🏃', n: 'Sport'}, {id: 'ruhe', i: '🧘', n: 'Entspannung'}];
-function fixSettings() { const ar = settings.areas || {}; settings.areas = {f: {...(ar.f || {})}, k: {...(ar.k || {})}, b: {...(ar.b || {})}}; const l = settings.lists || {}; settings.lists = {f: [].concat(l.f || []), k: renameK([].concat(l.k || [])).filter(w => w !== K_NEW), b: [].concat(l.b || [])}; Object.keys(settings.areas.k).forEach(w => { if (w.toLowerCase() === K_OLD) { if (!settings.areas.k[K_NEW]) settings.areas.k[K_NEW] = settings.areas.k[w]; delete settings.areas.k[w]; } }); settings.cover = {title: 'Mein Tagebuch', color: '#b4473a', sub: '', ...(settings.cover || {})}; settings.cover.stickers = Array.isArray(settings.cover.stickers) ? settings.cover.stickers : []; settings.nbCover = {title: 'Mein Notizbuch', color: '#2f5d8a', sub: '', ...(settings.nbCover || {})}; settings.nbCover.stickers = Array.isArray(settings.nbCover.stickers) ? settings.nbCover.stickers : []; settings.drive = {on: false, last: '', files: [], folder: '', ...(settings.drive || {})}; delete settings.screen; if (!Array.isArray(settings.tags)) settings.tags = TAG_DEF.map(t => ({...t})); }
+function fixSettings() { const ar = settings.areas || {}; settings.areas = {f: {...(ar.f || {})}, k: {...(ar.k || {})}, b: {...(ar.b || {})}}; const l = settings.lists || {}; settings.lists = {f: [].concat(l.f || []), k: renameK([].concat(l.k || [])).filter(w => w !== K_NEW), b: [].concat(l.b || []), t: [].concat(l.t || [])}; Object.keys(settings.areas.k).forEach(w => { if (w.toLowerCase() === K_OLD) { if (!settings.areas.k[K_NEW]) settings.areas.k[K_NEW] = settings.areas.k[w]; delete settings.areas.k[w]; } }); settings.cover = {title: 'Mein Tagebuch', color: '#b4473a', sub: '', ...(settings.cover || {})}; settings.cover.stickers = Array.isArray(settings.cover.stickers) ? settings.cover.stickers : []; settings.nbCover = {title: 'Mein Notizbuch', color: '#2f5d8a', sub: '', ...(settings.nbCover || {})}; settings.nbCover.stickers = Array.isArray(settings.nbCover.stickers) ? settings.nbCover.stickers : []; settings.drive = {on: false, last: '', files: [], folder: '', ...(settings.drive || {})}; delete settings.screen; if (!Array.isArray(settings.tags)) settings.tags = TAG_DEF.map(t => ({...t})); }
 fixSettings();
 let cur = todayKey();        // ein Tag auf der sichtbaren Seite / Doppelseite
 let spread = true, pageW = 400, pageH = 580, gutter = 40, u = .4;
@@ -954,7 +957,7 @@ function buildPage(k, side, live) {
   return el;
 }
 function reflEl(k, d, live) {
-  const r = document.createElement('div'); r.className = 'refl'; r.style.bottom = (PHu() - reflTop() - 350) * u + 'px'; // unten verankert: lange Sätze schieben den Block zeilenweise nach oben
+  const r = document.createElement('div'); r.className = 'refl'; r.style.bottom = (PHu() - reflTop() - 450) * u + 'px'; // unten verankert: lange Sätze schieben den Block zeilenweise nach oben
   const h = document.createElement('h3'); h.textContent = 'Rückblick auf den Tag'; r.appendChild(h);
   if (live && settings.tags.length) {
     const tb = document.createElement('button'); tb.className = 'tgbtn';
@@ -1767,7 +1770,7 @@ async function drawWords() {
   for (let i = 0; i < keys.length; i += 25) await Promise.all(keys.slice(i, i + 25).map(loadDay)); // auch Tage, die noch nicht im Zwischenspeicher sind
   if (run !== wordsRun) return; // inzwischen anderer Zeitraum gewählt
   drawChart(); // Häkchen-Kennzahlen brauchen die geladenen Tage
-  const groups = [['f', 'Gefühle', '#2a6fdb'], ['k', 'Hat gutgetan', '#2f8a4f'], ['b', 'Belastungen', '#c4553f']];
+  const groups = [['f', 'Gefühle', '#2a6fdb'], ['b', 'War schwer', '#c4553f'], ['k', 'Hat gutgetan', '#2f8a4f'], ['t', 'Fand ich toll', '#c27a12']];
   box.innerHTML = '';
   groups.forEach(([q, title, col]) => {
     const cnt = {};
